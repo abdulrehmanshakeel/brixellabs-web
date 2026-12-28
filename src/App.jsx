@@ -17,7 +17,7 @@ const ConsultationModal = lazy(() => import('./components/common/ConsultationMod
 const SiteSearchModal = lazy(() => import('./components/common/SiteSearchModal').then(m => ({ default: m.SiteSearchModal })));
 
 // Lazy-loaded route components for instant initial page loading & minimal JS payload
-const HomePage = lazy(() => import('./pages/HomePage').then(m => ({ default: m.HomePage })));
+import { HomePage } from './pages/HomePage';
 const ServicesPage = lazy(() => import('./pages/ServicesPage').then(m => ({ default: m.ServicesPage })));
 const ProcessPage = lazy(() => import('./pages/ProcessPage').then(m => ({ default: m.ProcessPage })));
 const OurWorkPage = lazy(() => import('./pages/OurWorkPage').then(m => ({ default: m.OurWorkPage })));
@@ -39,16 +39,10 @@ const NotFoundPage = lazy(() => import('./pages/NotFoundPage').then(m => ({ defa
 const ServiceDetailPage = lazy(() => import('./pages/ServiceDetailPage').then(m => ({ default: m.ServiceDetailPage })));
 const AdminPage = lazy(() => import('./pages/AdminPage'));
 
-// Futuristic Lightweight Loading Fallback
+// Silent minimal loading fallback (no text screen)
 const PageLoader = () => (
-  <div className="min-h-[65vh] flex flex-col items-center justify-center gap-4 z-20">
-    <div className="relative w-12 h-12 flex items-center justify-center">
-      <div className="absolute inset-0 rounded-full border-2 border-cyan-400/20 border-t-cyan-400 animate-spin" />
-      <div className="w-2.5 h-2.5 rounded-full bg-cyan-400 shadow-[0_0_12px_#00f0ff] animate-ping" />
-    </div>
-    <span className="font-mono text-xs text-cyan-300/80 uppercase tracking-widest animate-pulse">
-      Loading System Module...
-    </span>
+  <div className="min-h-[65vh] flex items-center justify-center z-20" aria-busy="true">
+    <div className="w-8 h-8 rounded-full border-2 border-cyan-400/20 border-t-cyan-400 animate-spin" />
   </div>
 );
 
