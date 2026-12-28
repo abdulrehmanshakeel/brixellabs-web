@@ -256,15 +256,15 @@ export const routeMetadata = {
     schemaType: 'webpage'
   },
   '/refund-policy': {
-    title: 'Refund & Milestone Cancellation Policy | BrixelLabs',
-    description: 'BrixelLabs Refund Policy: 100% full refund prior to sprint kickoff, prorated milestone protections, and zero cancellation penalties.',
+    title: 'Refund & Cancellation Policy | BrixelLabs',
+    description: 'BrixelLabs Refund & Cancellation Policy (Effective December 28, 2026): Clear conditions for advance payments, milestones, cancellations, defect correction, and processing times.',
     canonical: `${BASE_URL}/refund-policy`,
     ogImage: DEFAULT_OG_IMAGE,
     ogType: 'website',
     robots: 'index, follow',
     breadcrumbs: [
       { name: 'Home', url: `${BASE_URL}/` },
-      { name: 'Refund Policy', url: `${BASE_URL}/refund-policy` }
+      { name: 'Refund & Cancellation Policy', url: `${BASE_URL}/refund-policy` }
     ],
     schemaType: 'webpage'
   },

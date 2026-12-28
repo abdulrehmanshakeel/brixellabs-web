@@ -686,23 +686,23 @@ const ROUTES = [
   },
   {
     path: '/refund-policy',
-    title: 'Refund & Milestone Cancellation Policy | BrixelLabs',
-    description: 'BrixelLabs Refund Policy: 100% full refund prior to sprint kickoff, prorated milestone protections, and zero cancellation penalties.',
+    title: 'Refund & Cancellation Policy | BrixelLabs',
+    description: 'BrixelLabs Refund & Cancellation Policy (Effective December 28, 2026): Clear conditions for advance payments, milestones, cancellations, defect correction, and processing times.',
     canonical: `${BASE_URL}/refund-policy`,
-    h1: 'Refund & Milestone Cancellation Policy',
+    h1: 'Refund & Cancellation Policy | BrixelLabs',
     content: `
       <main id="main-content">
         <nav aria-label="Breadcrumb">
           <ol>
             <li><a href="/">Home</a></li> /
-            <li aria-current="page">Refund Policy</li>
+            <li aria-current="page">Refund &amp; Cancellation Policy</li>
           </ol>
         </nav>
-        <h1>Refund & Milestone Cancellation Policy</h1>
-        <p>100% full refund available prior to sprint kickoff. Fair prorated milestone billing with zero hidden cancellation penalties.</p>
+        <h1>Refund &amp; Cancellation Policy</h1>
+        <p>Brixellabs Refund &amp; Cancellation Policy (Effective Date: December 28, 2026) covering advance payments, milestone refunds, project cancellations, defect correction, processing times, and dispute resolution.</p>
       </main>
     `,
-    breadcrumbs: [{ name: 'Home', url: `${BASE_URL}/` }, { name: 'Refund Policy', url: `${BASE_URL}/refund-policy` }]
+    breadcrumbs: [{ name: 'Home', url: `${BASE_URL}/` }, { name: 'Refund & Cancellation Policy', url: `${BASE_URL}/refund-policy` }]
   },
   {
     path: '/cookie-policy',
