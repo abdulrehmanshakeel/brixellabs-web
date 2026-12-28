@@ -11,7 +11,7 @@ export default function AdminSettings({ settings = {}, onRefresh, showToast }) {
     email: settings.email || 'brixellabs@gmail.com',
     phone: settings.phone || '+92 344 9254864',
     workingModel: settings.workingModel || '100% Remote & Globally Distributed',
-    consultationLink: settings.consultationLink || 'https://calendly.com',
+    consultationLink: settings.consultationLink || 'https://cal.com/brixellabs-mqdv2z',
     announcementActive: settings.announcementActive || false,
     announcementText: settings.announcementText || '🚀 Now accepting enterprise AI & Automation partnerships.'
   });

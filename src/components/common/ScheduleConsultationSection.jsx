@@ -4,7 +4,9 @@ import {
   faArrowRight,
   faEnvelope,
   faPhone,
-  faShieldHalved
+  faShieldHalved,
+  faCalendarDays,
+  faArrowUpRightFromSquare
 } from '@fortawesome/free-solid-svg-icons';
 import { adminStorage } from '../../utils/adminStorage';
 import { apiClient } from '../../api/client';
@@ -98,6 +100,19 @@ export const ScheduleConsultationSection = ({
           <p className="text-sm sm:text-base text-slate-300 max-w-2xl mx-auto font-normal leading-relaxed">
             {subtitle}
           </p>
+
+          <div className="pt-2 flex justify-center">
+            <a
+              href="https://cal.com/brixellabs-mqdv2z"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-2.5 px-5 py-2.5 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-400/50 text-cyan-200 hover:text-white text-xs sm:text-sm font-semibold transition-all no-underline group"
+            >
+              <FontAwesomeIcon icon={faCalendarDays} className="w-3.5 h-3.5 text-cyan-400" />
+              <span>Book Directly on Cal.com</span>
+              <FontAwesomeIcon icon={faArrowUpRightFromSquare} className="w-3 h-3 text-cyan-300 group-hover:translate-x-0.5 transition-transform" />
+            </a>
+          </div>
         </div>
 
         {isSubmitted ? (
@@ -110,6 +125,15 @@ export const ScheduleConsultationSection = ({
               Thank you for reaching out. One of our lead software architects will review your project details and connect with you within 24 hours.
             </p>
             <div className="pt-2 flex flex-wrap justify-center gap-3">
+              <a
+                href="https://cal.com/brixellabs-mqdv2z"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="px-5 py-2.5 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-200 hover:text-white text-xs font-semibold flex items-center gap-2 border border-cyan-400/50 no-underline"
+              >
+                <FontAwesomeIcon icon={faCalendarDays} className="text-cyan-400" />
+                <span>Pick a Slot on Cal.com</span>
+              </a>
               <a
                 href="tel:+923449254864"
                 className="px-5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-semibold flex items-center gap-2 border border-slate-700"
@@ -283,6 +307,17 @@ export const ScheduleConsultationSection = ({
                 >
                   <FontAwesomeIcon icon={faPhone} className="text-cyan-400" />
                   <span>+92 344 9254864</span>
+                </a>
+                <span className="text-slate-700">·</span>
+                <a 
+                  href="https://cal.com/brixellabs-mqdv2z"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="hover:text-cyan-300 transition-colors flex items-center gap-1.5"
+                  title="Book a time slot on Cal.com"
+                >
+                  <FontAwesomeIcon icon={faCalendarDays} className="text-cyan-400" />
+                  <span>Cal.com</span>
                 </a>
                 <span className="text-slate-700">·</span>
                 <a 

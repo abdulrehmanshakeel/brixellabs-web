@@ -25,11 +25,39 @@ export class ErrorBoundary extends React.Component {
     };
   }
 
+  static isChunkLoadError(error) {
+    const msg = String(error?.message || error || '');
+    return (
+      error?.name === 'ChunkLoadError' ||
+      /Failed to fetch dynamically imported module/i.test(msg) ||
+      /Importing a module script failed/i.test(msg) ||
+      /error loading dynamically imported module/i.test(msg) ||
+      /Loading chunk [\w-]+ failed/i.test(msg)
+    );
+  }
+
   static getDerivedStateFromError(error) {
     return { hasError: true, error };
   }
 
   componentDidCatch(error, errorInfo) {
+    // Auto-recover seamlessly when a stale browser tab requests an old deployment's JS chunk
+    if (ErrorBoundary.isChunkLoadError(error)) {
+      try {
+        const key = 'brixel_chunk_reload_ts';
+        const last = Number(sessionStorage.getItem(key) || '0');
+        const now = Date.now();
+        if (now - last > 15000) {
+          sessionStorage.setItem(key, String(now));
+          window.location.reload();
+          return;
+        }
+      } catch {
+        window.location.reload();
+        return;
+      }
+    }
+
     const report = captureCrash(error, errorInfo, 'critical');
     this.setState({
       errorInfo,
@@ -38,6 +66,11 @@ export class ErrorBoundary extends React.Component {
   }
 
   handleReload = () => {
+    try {
+      sessionStorage.removeItem('brixel_chunk_reload_ts');
+    } catch {
+      // ignore
+    }
     window.location.reload();
   };
 

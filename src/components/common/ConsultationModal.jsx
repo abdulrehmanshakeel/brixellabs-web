@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faXmark, faPaperPlane, faShieldHalved, faArrowRight, faTriangleExclamation, faCircleCheck } from '@fortawesome/free-solid-svg-icons';
+import { faXmark, faPaperPlane, faShieldHalved, faArrowRight, faTriangleExclamation, faCircleCheck, faCalendarDays, faArrowUpRightFromSquare } from '@fortawesome/free-solid-svg-icons';
 import { adminStorage } from '../../utils/adminStorage';
 import { apiClient } from '../../api/client';
 import { trackFormSubmission } from '../../utils/analytics';
@@ -109,7 +109,7 @@ export const ConsultationModal = ({ isOpen, onClose, navigate }) => {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-fadeIn">
-      <div className="relative w-full max-w-lg rounded-2xl p-6 sm:p-8 border border-slate-700/80 shadow-2xl bg-[#030e1a]/95 backdrop-blur-xl">
+      <div className="relative w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl p-6 sm:p-8 border border-slate-700/80 shadow-2xl bg-[#030e1a]/95 backdrop-blur-xl">
         
         {/* Close Button */}
         <button
@@ -125,8 +125,27 @@ export const ConsultationModal = ({ isOpen, onClose, navigate }) => {
               Schedule a Free Consultation
             </h3>
             <p className="text-xs text-slate-300 mt-1">
-              Tell us a bit about what you want to build and we'll reach out to schedule a friendly, no-pressure call.
+              Book a live slot directly on Cal.com or share your project details below.
             </p>
+          </div>
+
+          <a
+            href="https://cal.com/brixellabs-mqdv2z"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="mb-4 w-full px-4 py-3 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-400/50 text-cyan-200 hover:text-white transition-all flex items-center justify-between gap-3 group no-underline"
+          >
+            <span className="flex items-center gap-2.5 text-xs sm:text-sm font-semibold">
+              <FontAwesomeIcon icon={faCalendarDays} className="w-4 h-4 text-cyan-400 shrink-0" />
+              <span>Book a Time Slot Directly on Cal.com</span>
+            </span>
+            <FontAwesomeIcon icon={faArrowUpRightFromSquare} className="w-3.5 h-3.5 text-cyan-300 group-hover:translate-x-0.5 transition-transform shrink-0" />
+          </a>
+
+          <div className="relative flex items-center gap-3 mb-4">
+            <div className="flex-1 h-px bg-slate-800" />
+            <span className="text-[10px] font-mono uppercase tracking-wider text-slate-500">or send project details</span>
+            <div className="flex-1 h-px bg-slate-800" />
           </div>
 
           <form onSubmit={handleSubmit} className="space-y-3.5">

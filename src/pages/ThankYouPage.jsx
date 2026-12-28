@@ -128,6 +128,16 @@ export const ThankYouPage = ({ navigate }) => {
           className="pt-2 flex flex-wrap items-center justify-center gap-3 text-xs"
         >
           <a
+            href="https://cal.com/brixellabs-mqdv2z"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-cyan-500/15 border border-cyan-400/50 text-cyan-200 hover:text-white hover:border-cyan-300 hover:bg-cyan-500/25 transition-all font-mono"
+          >
+            <FontAwesomeIcon icon={faCalendarDays} className="w-4 h-4 text-cyan-400" />
+            <span>Book a Call Slot on Cal.com</span>
+          </a>
+
+          <a
             href="https://wa.me/923449254864?text=Hi%20BrixelLabs%2C%20I%20just%20submitted%20a%20project%20inquiry."
             target="_blank"
             rel="noopener noreferrer"
