@@ -106,11 +106,11 @@ export const ScheduleConsultationSection = ({
               href="https://cal.com/brixellabs-mqdv2z"
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-2.5 px-5 py-2.5 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-400/50 text-cyan-200 hover:text-white text-xs sm:text-sm font-semibold transition-all no-underline group"
+              className="btn-primary !px-6 !py-3 !text-xs sm:!text-sm inline-flex items-center gap-2.5 no-underline group"
             >
-              <FontAwesomeIcon icon={faCalendarDays} className="w-3.5 h-3.5 text-cyan-400" />
+              <FontAwesomeIcon icon={faCalendarDays} className="w-3.5 h-3.5" />
               <span>Book Directly on Cal.com</span>
-              <FontAwesomeIcon icon={faArrowUpRightFromSquare} className="w-3 h-3 text-cyan-300 group-hover:translate-x-0.5 transition-transform" />
+              <FontAwesomeIcon icon={faArrowUpRightFromSquare} className="w-3 h-3 group-hover:translate-x-0.5 transition-transform" />
             </a>
           </div>
         </div>
