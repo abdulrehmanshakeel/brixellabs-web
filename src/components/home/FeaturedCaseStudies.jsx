@@ -3,6 +3,7 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { 
   faArrowRight, 
   faArrowUpRightFromSquare,
+  faCalendarDays,
   faBrain,
   faEye,
   faShieldHalved,
@@ -157,18 +158,29 @@ export const FeaturedCaseStudies = ({ navigate }) => {
         ))}
       </div>
 
-      {/* Unified Master CTA Button */}
-      <div className="mt-14 sm:mt-16 text-center flex justify-center">
+      {/* Unified Master CTA Buttons */}
+      <div className="mt-14 sm:mt-16 text-center flex flex-col sm:flex-row items-center justify-center gap-3.5">
         <button
           onClick={() => {
             navigate('/case-studies');
             window.scrollTo({ top: 0, behavior: 'smooth' });
           }}
-          className="btn-primary flex items-center gap-2.5"
+          className="btn-primary w-full sm:w-auto flex items-center justify-center gap-2.5"
         >
           <span>Explore All Case Studies</span>
           <FontAwesomeIcon icon={faArrowRight} className="text-sm" />
         </button>
+
+        <a
+          href="https://cal.com/brixellabs-mqdv2z"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="w-full sm:w-auto px-6 py-3.5 rounded-xl bg-slate-900/80 border border-cyan-500/40 hover:border-cyan-400 text-cyan-300 hover:text-white hover:bg-cyan-500/15 transition-all text-sm font-semibold inline-flex items-center justify-center gap-2 no-underline"
+        >
+          <FontAwesomeIcon icon={faCalendarDays} className="text-sm text-cyan-400" />
+          <span>Book a Live Demo</span>
+          <FontAwesomeIcon icon={faArrowUpRightFromSquare} className="text-xs" />
+        </a>
       </div>
 
     </section>

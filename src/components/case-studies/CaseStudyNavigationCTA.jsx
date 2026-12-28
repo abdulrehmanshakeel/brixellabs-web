@@ -3,6 +3,7 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { 
   faArrowRight, 
   faCalendarCheck, 
+  faArrowUpRightFromSquare,
   faLayerGroup,
   faBrain,
   faEye,
@@ -154,24 +155,26 @@ export const CaseStudyNavigationCTA = ({ currentSlug, navigate }) => {
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-8 text-left">
           <div className="space-y-3 max-w-2xl">
             <span className="text-xs font-mono text-cyan-400 uppercase tracking-widest font-semibold">
-              Ready to Deploy?
+              Live Demo &amp; Consultation
             </span>
             <h3 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold text-white tracking-tight">
-              Build Your Custom AI Architecture With BrixelLabs
+              Book a Live Demo on Cal.com
             </h3>
             <p className="text-sm sm:text-base text-slate-300 leading-relaxed font-normal">
-              Schedule a technical discovery session with our senior engineering leads. We review requirements, design system architecture, and provide milestone estimates within 24 hours.
+              Want to see this project in action or build something similar? Pick a 30-minute slot directly on Cal.com for a live walkthrough with our engineers.
             </p>
           </div>
 
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 shrink-0">
             <a
-              href="/contact"
-              onClick={(e) => handleNav(e, '/contact')}
+              href="https://cal.com/brixellabs-mqdv2z"
+              target="_blank"
+              rel="noopener noreferrer"
               className="btn-primary !px-6 !py-3.5 !text-xs !rounded-xl text-center no-underline flex items-center justify-center gap-2 shadow-[0_0_20px_rgba(0,240,255,0.35)]"
             >
               <FontAwesomeIcon icon={faCalendarCheck} className="text-xs" />
-              <span>Schedule Free Consultation</span>
+              <span>Book Demo on Cal.com</span>
+              <FontAwesomeIcon icon={faArrowUpRightFromSquare} className="text-[11px]" />
             </a>
             <a
               href="/services"
