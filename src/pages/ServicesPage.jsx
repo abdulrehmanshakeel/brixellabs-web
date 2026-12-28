@@ -528,9 +528,6 @@ export const ServicesPage = ({ navigate, openConsultation }) => {
       <section className="mt-20 pt-16 border-t border-slate-800/80">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-8 text-left">
           <div className="space-y-2 max-w-2xl">
-            <span className="text-xs font-mono text-cyan-400 uppercase tracking-widest font-semibold">
-              Technical Discovery
-            </span>
             <h2 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold text-white tracking-tight">
               Not sure what technical architecture you need?
             </h2>

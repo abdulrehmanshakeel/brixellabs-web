@@ -93,12 +93,6 @@ export const ServiceDetailPage = ({ serviceSlug, navigate, openConsultation }) =
 
       {/* Hero Section */}
       <header className="mb-20 space-y-6">
-        
-        {/* Cyber Pill Badge */}
-        <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-cyan-950/60 border border-cyan-500/40 text-cyan-300 text-xs font-mono uppercase tracking-widest shadow-[0_0_15px_rgba(0,240,255,0.25)]">
-          <span className="w-2 h-2 rounded-full bg-cyan-400 animate-pulse" />
-          <span>{service.heroBadge}</span>
-        </div>
 
         {/* High-Impact Main H1 */}
         <h1 className="text-3xl sm:text-5xl lg:text-6xl font-extrabold text-white tracking-tight leading-[1.1]">
@@ -162,10 +156,7 @@ export const ServiceDetailPage = ({ serviceSlug, navigate, openConsultation }) =
       {/* Problem vs Our Solution Matrix */}
       <section className="mb-24 space-y-8">
         <div className="border-b border-slate-800 pb-3">
-          <span className="text-xs font-mono text-cyan-400 uppercase tracking-widest font-semibold">
-            Architectural Philosophy
-          </span>
-          <h2 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight mt-1">
+          <h2 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
             Why Generic Implementations Fail vs. How We Engineer It
           </h2>
         </div>
@@ -234,10 +225,7 @@ export const ServiceDetailPage = ({ serviceSlug, navigate, openConsultation }) =
       {/* Core Technical Capabilities Grid */}
       <section className="mb-24 space-y-8">
         <div className="border-b border-slate-800 pb-3">
-          <span className="text-xs font-mono text-cyan-400 uppercase tracking-widest font-semibold">
-            Detailed Deliverables
-          </span>
-          <h2 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight mt-1">
+          <h2 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
             Engineered Capabilities &amp; Architecture Modules
           </h2>
         </div>
@@ -274,10 +262,7 @@ export const ServiceDetailPage = ({ serviceSlug, navigate, openConsultation }) =
       {/* 4-Stage Agile Sprint Workflow */}
       <section className="mb-24 space-y-8">
         <div className="border-b border-slate-800 pb-3">
-          <span className="text-xs font-mono text-cyan-400 uppercase tracking-widest font-semibold">
-            Delivery Framework
-          </span>
-          <h2 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight mt-1">
+          <h2 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
             How We Deliver in 1-Week Agile Sprints
           </h2>
         </div>
@@ -307,9 +292,6 @@ export const ServiceDetailPage = ({ serviceSlug, navigate, openConsultation }) =
         <section className="mb-24">
           <div className="p-8 sm:p-10 rounded-3xl bg-gradient-to-br from-[#061e33] to-[#030e1a] border border-cyan-500/40 relative overflow-hidden shadow-2xl flex flex-col md:flex-row items-start md:items-center justify-between gap-8">
             <div className="space-y-3 max-w-2xl">
-              <span className="px-3 py-1 rounded-full bg-cyan-400/20 text-cyan-300 text-[11px] font-mono uppercase tracking-wider font-bold">
-                {service.connectedCaseStudy.badge}
-              </span>
               <h2 className="text-xl sm:text-2xl lg:text-3xl font-extrabold text-white tracking-tight">
                 {service.connectedCaseStudy.title}
               </h2>
@@ -333,10 +315,7 @@ export const ServiceDetailPage = ({ serviceSlug, navigate, openConsultation }) =
       {/* Service-Specific FAQ Accordion (For Rich Google Search Results) */}
       <section className="mb-24 space-y-6">
         <div className="border-b border-slate-800 pb-3">
-          <span className="text-xs font-mono text-cyan-400 uppercase tracking-widest font-semibold">
-            Frequently Answered Questions
-          </span>
-          <h2 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight mt-1">
+          <h2 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
             Questions Regarding {service.shortTitle}
           </h2>
         </div>
@@ -388,10 +367,7 @@ export const ServiceDetailPage = ({ serviceSlug, navigate, openConsultation }) =
       {/* Browse All Other Services Hub */}
       <section className="mb-24 pt-8 border-t border-slate-800/80">
         <div className="text-left mb-6">
-          <span className="text-xs font-mono text-cyan-400 uppercase tracking-widest font-semibold">
-            Explore Capabilities
-          </span>
-          <h3 className="text-xl sm:text-2xl font-bold text-white tracking-tight mt-1">
+          <h3 className="text-xl sm:text-2xl font-bold text-white tracking-tight">
             Other Engineering Disciplines We Specialize In
           </h3>
         </div>
@@ -417,9 +393,6 @@ export const ServiceDetailPage = ({ serviceSlug, navigate, openConsultation }) =
       <section className="pt-8">
         <div className="p-8 sm:p-12 rounded-3xl bg-gradient-to-br from-[#061e33] via-[#041525] to-[#020a12] border border-cyan-500/40 text-center relative overflow-hidden shadow-[0_0_45px_rgba(0,240,255,0.2)]">
           <div className="max-w-2xl mx-auto space-y-4">
-            <span className="text-xs font-mono text-cyan-400 uppercase tracking-widest font-bold">
-              Sprint Kickoff
-            </span>
             <h2 className="text-2xl sm:text-4xl font-extrabold text-white tracking-tight">
               Ready to engineer your {service.shortTitle} solution?
             </h2>

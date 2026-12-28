@@ -154,9 +154,6 @@ export const CaseStudyNavigationCTA = ({ currentSlug, navigate }) => {
       <div className="pt-14 border-t border-slate-800/80">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-8 text-left">
           <div className="space-y-3 max-w-2xl">
-            <span className="text-xs font-mono text-cyan-400 uppercase tracking-widest font-semibold">
-              Live Demo &amp; Consultation
-            </span>
             <h3 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold text-white tracking-tight">
               Book a Live Demo on Cal.com
             </h3>
