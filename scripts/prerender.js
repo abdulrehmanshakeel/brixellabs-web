@@ -860,8 +860,8 @@ function prerender() {
     const breadcrumbsScript = `<script type="application/ld+json" id="static-breadcrumb-schema">${breadcrumbsJson}</script>`;
     html = html.replace('</head>', `  ${breadcrumbsScript}\n</head>`);
 
-    // 8. Inject Server-Side Semantic HTML inside #root
-    html = html.replace('<div id="root"></div>', `<div id="root">${route.content}</div>`);
+    // 8. Place static semantic HTML inside <noscript> so users never see an unstyled text flash before React loads
+    html = html.replace('</body>', `  <noscript>${route.content}</noscript>\n</body>`);
 
     // Write file
     let targetDir = DIST_DIR;
