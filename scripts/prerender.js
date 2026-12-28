@@ -646,10 +646,10 @@ const ROUTES = [
   },
   {
     path: '/privacy-policy',
-    title: 'Privacy Policy & Data Protection Standards | BrixelLabs',
-    description: 'Read the BrixelLabs Privacy Policy: Client data confidentiality guarantees, zero-public-model-training policy, and enterprise encryption standards.',
+    title: 'Privacy Policy | BrixelLabs',
+    description: 'BrixelLabs Privacy Policy (Effective December 28, 2026): How we collect, use, protect, retain, and transfer personal information, plus GDPR, UK GDPR, and US privacy rights.',
     canonical: `${BASE_URL}/privacy-policy`,
-    h1: 'Privacy Policy & Enterprise Data Protection',
+    h1: 'Privacy Policy | BrixelLabs',
     content: `
       <main id="main-content">
         <nav aria-label="Breadcrumb">
@@ -658,31 +658,31 @@ const ROUTES = [
             <li aria-current="page">Privacy Policy</li>
           </ol>
         </nav>
-        <h1>Privacy Policy & Enterprise Data Protection</h1>
-        <p>BrixelLabs enforces strict privacy protections: client data is never used to train public AI models, all data in transit and at rest is AES-256 encrypted, and we fully comply with GDPR and CCPA regulations.</p>
+        <h1>Privacy Policy</h1>
+        <p>Brixellabs Privacy Policy (Effective Date: December 28, 2026) explaining what personal information we collect, how we use and protect it, international data transfers, AI processing, retention, and privacy rights.</p>
       </main>
     `,
     breadcrumbs: [{ name: 'Home', url: `${BASE_URL}/` }, { name: 'Privacy Policy', url: `${BASE_URL}/privacy-policy` }]
   },
   {
     path: '/terms-of-service',
-    title: 'Terms of Service & Engineering Agreement | BrixelLabs',
-    description: 'BrixelLabs Terms of Service: Transparent milestone billing, 100% intellectual property ownership transfer, and zero hidden fees.',
+    title: 'Terms & Conditions | BrixelLabs',
+    description: 'BrixelLabs Terms & Conditions (Effective December 28, 2026): Custom project pricing, milestone payments, IP ownership, warranties, refunds, and international client terms.',
     canonical: `${BASE_URL}/terms-of-service`,
-    h1: 'Terms of Service & Engineering Agreement',
+    h1: 'Terms & Conditions | BrixelLabs',
     content: `
       <main id="main-content">
         <nav aria-label="Breadcrumb">
           <ol>
             <li><a href="/">Home</a></li> /
-            <li aria-current="page">Terms of Service</li>
+            <li aria-current="page">Terms &amp; Conditions</li>
           </ol>
         </nav>
-        <h1>Terms of Service & Engineering Agreement</h1>
-        <p>Our client terms guarantee 100% intellectual property ownership transfer upon milestone delivery, sprint-based milestone approvals, and transparent milestone fee structures with zero hidden costs.</p>
+        <h1>Terms &amp; Conditions</h1>
+        <p>Brixellabs Terms &amp; Conditions (Effective Date: December 28, 2026) covering international clients, minimum project budget, milestone payments, intellectual property rights, warranties, refunds, dispute resolution, and governing law.</p>
       </main>
     `,
-    breadcrumbs: [{ name: 'Home', url: `${BASE_URL}/` }, { name: 'Terms of Service', url: `${BASE_URL}/terms-of-service` }]
+    breadcrumbs: [{ name: 'Home', url: `${BASE_URL}/` }, { name: 'Terms & Conditions', url: `${BASE_URL}/terms-of-service` }]
   },
   {
     path: '/refund-policy',

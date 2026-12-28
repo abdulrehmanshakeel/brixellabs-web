@@ -217,8 +217,8 @@ export const routeMetadata = {
     schemaType: 'webpage'
   },
   '/privacy-policy': {
-    title: 'Privacy Policy & Data Protection Standards | BrixelLabs',
-    description: 'Read the BrixelLabs Privacy Policy: Client data confidentiality guarantees, zero-public-model-training policy, and enterprise encryption standards.',
+    title: 'Privacy Policy | BrixelLabs',
+    description: 'BrixelLabs Privacy Policy (Effective December 28, 2026): How we collect, use, protect, retain, and transfer personal information, plus GDPR, UK GDPR, and US privacy rights.',
     canonical: `${BASE_URL}/privacy-policy`,
     ogImage: DEFAULT_OG_IMAGE,
     ogType: 'website',
@@ -230,8 +230,8 @@ export const routeMetadata = {
     schemaType: 'webpage'
   },
   '/privacy': {
-    title: 'Privacy Policy & Data Protection Standards | BrixelLabs',
-    description: 'Read the BrixelLabs Privacy Policy: Client data confidentiality guarantees, zero-public-model-training policy, and enterprise encryption standards.',
+    title: 'Privacy Policy | BrixelLabs',
+    description: 'BrixelLabs Privacy Policy (Effective December 28, 2026): How we collect, use, protect, retain, and transfer personal information, plus GDPR, UK GDPR, and US privacy rights.',
     canonical: `${BASE_URL}/privacy-policy`, // Canonical points to primary slug
     ogImage: DEFAULT_OG_IMAGE,
     ogType: 'website',
@@ -243,15 +243,15 @@ export const routeMetadata = {
     schemaType: 'webpage'
   },
   '/terms-of-service': {
-    title: 'Terms of Service & Engineering Agreement | BrixelLabs',
-    description: 'BrixelLabs Terms of Service: Transparent milestone billing, 100% intellectual property ownership transfer, and zero hidden fees.',
+    title: 'Terms & Conditions | BrixelLabs',
+    description: 'BrixelLabs Terms & Conditions (Effective December 28, 2026): Custom project pricing, milestone payments, IP ownership, warranties, refunds, and international client terms.',
     canonical: `${BASE_URL}/terms-of-service`,
     ogImage: DEFAULT_OG_IMAGE,
     ogType: 'website',
     robots: 'index, follow',
     breadcrumbs: [
       { name: 'Home', url: `${BASE_URL}/` },
-      { name: 'Terms of Service', url: `${BASE_URL}/terms-of-service` }
+      { name: 'Terms & Conditions', url: `${BASE_URL}/terms-of-service` }
     ],
     schemaType: 'webpage'
   },
