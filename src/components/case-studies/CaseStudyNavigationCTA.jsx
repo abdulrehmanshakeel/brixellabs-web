@@ -27,7 +27,7 @@ const ALL_STUDIES = [
     title: 'The Watcher: Family Safety Platform',
     category: 'Mobile & AI',
     icon: faShieldHalved,
-    desc: 'Real-time hazard classification with zero battery drain across iOS and Android.',
+    desc: 'Real-time hazard classification with zero battery drain on Android (Flutter & Kotlin).',
     link: '/case-studies/the-watcher',
     badge: 'Flutter · Kotlin Native'
   },

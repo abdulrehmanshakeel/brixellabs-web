@@ -77,10 +77,10 @@ const INITIAL_SERVICES = [
   },
   {
     id: 'srv-mobiledev',
-    title: 'Mobile Development',
+    title: 'Android Mobile Development',
     category: 'Design & Dev',
-    description: 'Smooth iOS and Android mobile apps designed to give your customers a seamless experience on any smartphone.',
-    bullets: ['iOS & Android Apps', 'Smooth Performance', 'Real-Time Sync'],
+    description: 'Smooth Android mobile apps built exclusively with Flutter for high performance and real-time sync.',
+    bullets: ['Flutter Android Apps', 'Smooth Performance', 'Real-Time Sync'],
     active: true,
     gradient: 'from-blue-500/20 via-indigo-500/10 to-transparent'
   },

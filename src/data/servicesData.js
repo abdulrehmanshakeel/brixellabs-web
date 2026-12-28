@@ -594,67 +594,66 @@ export const SERVICES_DATA = {
   'mobile-development': {
     slug: 'mobile-development',
     id: 'mobile-development',
-    shortTitle: 'Mobile Development',
-    title: 'Mobile App Development for iOS & Android (Flutter & React Native)',
-    metaTitle: 'Mobile App Development (iOS & Android) | BrixelLabs',
-    metaDescription: 'Production-grade cross-platform mobile apps built with Flutter and React Native. Smooth 60 FPS animations, native hardware access, and offline-first cloud sync.',
+    shortTitle: 'Android Mobile Development',
+    title: 'Android Mobile App Development with Flutter',
+    metaTitle: 'Android Mobile App Development (Flutter) | BrixelLabs',
+    metaDescription: 'Production-grade Android mobile apps built exclusively with Flutter. Smooth 60 FPS animations, native Android hardware access, and offline-first cloud sync.',
     category: 'Design & Full-Stack Development',
     icon: MobileDevIcon,
-    heroBadge: 'Flutter & React Native Cross-Platform Specialists',
-    tagline: 'Native Performance, Fluid 60 FPS Animations & Scalable Offline-First Architectures',
-    overview: 'Maintaining two separate native codebases for iOS and Android doubles your development budget and slows down release cycles. BrixelLabs engineers high-performance cross-platform mobile applications using Flutter and React Native that deliver 100% native look-and-feel, hardware sensor access, and seamless app store releases from a single unified codebase.',
+    heroBadge: 'Flutter Android App Specialists',
+    tagline: 'Native Android Performance, Fluid 60 FPS Animations & Scalable Offline-First Architectures',
+    overview: 'BrixelLabs engineers high-performance Android mobile applications exclusively with Flutter, delivering native look-and-feel, smooth 60 FPS animations, full Android hardware sensor access, and seamless Google Play Store releases.',
     metrics: [
       { label: 'Render Performance', value: '60 FPS', hint: 'Zero Frame Drops' },
-      { label: 'Codebase Sharing', value: '95%', hint: 'Unified iOS & Android' },
+      { label: 'Framework', value: 'Flutter', hint: 'Compiled Native ARM' },
       { label: 'Battery Consumption', value: '<2%', hint: 'Optimized Background Sync' }
     ],
     theProblem: {
-      headline: 'The Problem: Clunky Hybrid Wrappers & Expensive Dual Teams',
-      description: 'Many hybrid apps feel like sluggish web pages trapped inside a mobile container with clunky touch response and poor gesture support. Conversely, building two separate Swift and Kotlin teams leads to fragmented features and exorbitant development costs.',
+      headline: 'The Problem: Clunky Hybrid Wrappers & Poor Android Performance',
+      description: 'Many hybrid apps feel like sluggish web pages trapped inside a mobile container with clunky touch response, poor gesture support, and battery drain across diverse Android devices.',
       points: [
-        { title: 'Sluggish Jittery Animations', desc: 'Hybrid web-view apps lagging during scroll gestures and navigation transitions.' },
-        { title: 'App Store Rejections', desc: 'Failing Apple App Store and Google Play guidelines due to improper permissions and crashes.' },
+        { title: 'Sluggish Jittery Animations', desc: 'Hybrid web-view apps lagging during scroll gestures and navigation transitions on mid-range Android devices.' },
+        { title: 'Google Play Rejections', desc: 'Failing Google Play guidelines due to improper permissions, target SDK mismatches, and runtime crashes.' },
         { title: 'Offline Data Loss', desc: 'Apps completely crashing when users enter elevators, subways, or intermittent cellular dead zones.' }
       ]
     },
     ourSolution: {
-      headline: 'Our Solution: Flutter & React Native with Native C++ & Swift Bridges',
-      description: 'We write compiled mobile architectures that run directly on bare metal GPU pipelines. When deep hardware sensor access is required, we build custom native Swift and Kotlin bridges for maximum responsiveness.',
+      headline: 'Our Solution: Flutter with Optimized Native Android Bridges',
+      description: 'We engineer compiled Flutter Android architectures that run directly on hardware-accelerated GPU pipelines. When deep Android OS or background sensor access is required, we pair Flutter with lightweight Kotlin platform channels for maximum responsiveness.',
       points: [
-        { title: 'True 60 FPS Native Rendering', desc: 'Hardware-accelerated Skia and Impeller graphics pipelines for butter-smooth interactions.' },
+        { title: 'True 60 FPS Native Rendering', desc: 'Hardware-accelerated Skia and Impeller graphics pipelines for butter-smooth Android interactions.' },
         { title: 'Offline-First SQLite Caching', desc: 'Users can read and write data offline; the app automatically syncs when connectivity returns.' },
-        { title: 'Guaranteed App Store Approvals', desc: 'Strict adherence to Apple Human Interface Guidelines and Google Material Design standards.' }
+        { title: 'Smooth Google Play Releases', desc: 'Strict adherence to Google Play policies, Material Design guidelines, and target Android API standards.' }
       ]
     },
     capabilities: [
       {
-        title: 'Cross-Platform Flutter & React Native Engineering',
-        desc: 'Single-source-code mobile development for iOS and Android delivering native performance, responsive layouts, and shared business logic.'
+        title: 'Custom Flutter Android Engineering',
+        desc: 'Clean, maintainable Flutter Android apps delivering native ARM performance, adaptive screen layouts, and smooth animations across devices.'
       },
       {
-        title: 'Native Device Hardware & Sensor Integration',
-        desc: 'Direct integration with cameras, Bluetooth Low Energy (BLE), GPS location tracking, accelerometers, biometrics (Face ID/Fingerprint), and NFC.'
+        title: 'Android Device Hardware & Sensor Integration',
+        desc: 'Direct integration with cameras, Bluetooth Low Energy (BLE), GPS location tracking, accelerometers, fingerprint biometrics, and NFC.'
       },
       {
         title: 'Offline-First Architecture & Background Sync',
-        desc: 'Local SQLite and Realm caching with intelligent conflict-resolution algorithms that sync data seamlessly with cloud backends upon reconnection.'
+        desc: 'Local SQLite and Hive caching with intelligent conflict-resolution algorithms that sync data seamlessly with cloud backends upon reconnection.'
       },
       {
         title: 'Push Notifications & Deep Linking',
-        desc: 'Targeted push notifications via Firebase Cloud Messaging (FCM) and OneSignal, configured with universal deep links for marketing attribution.'
+        desc: 'Targeted push notifications via Firebase Cloud Messaging (FCM) and OneSignal, configured with Android App Links for seamless navigation.'
       },
       {
         title: 'In-App Purchases & Subscription Billing',
-        desc: 'RevenueCat, Apple StoreKit 2, and Google Play Billing integrations with receipt validation, paywall A/B testing, and churn management.'
+        desc: 'RevenueCat and Google Play Billing integrations with receipt validation, paywall testing, and subscription management.'
       },
       {
-        title: 'App Store Submission & Compliance',
-        desc: 'Complete handling of Apple App Store and Google Play Store submission, privacy manifests, screenshot design, and compliance reviews.'
+        title: 'Google Play Store Submission & Compliance',
+        desc: 'Complete handling of Google Play Console releases, signed App Bundles (AAB), data safety declarations, and review compliance.'
       }
     ],
     technologies: [
-      { name: 'Flutter', category: 'Cross-Platform Framework', icon: 'Flutter' },
-      { name: 'React', category: 'React Native Ecosystem', icon: 'React' },
+      { name: 'Flutter', category: 'Android App Framework', icon: 'Flutter' },
       { name: 'Kotlin', category: 'Native Android Bridge', icon: 'Kotlin' },
       { name: 'Android', category: 'Platform API', icon: 'Android' },
       { name: 'FastAPI', category: 'REST API Backend', icon: 'FastAPI' },
@@ -663,26 +662,26 @@ export const SERVICES_DATA = {
     ],
     connectedCaseStudy: {
       slug: 'the-watcher',
-      title: 'The Watcher: Real-Time Mobile Child Safety Guardian',
+      title: 'The Watcher: Real-Time Android Child Safety Guardian',
       badge: 'Case Study',
-      description: 'Discover how we engineered a cross-platform mobile application with real-time on-device content filtering and zero battery drain.'
+      description: 'Discover how we engineered a Flutter Android mobile application with real-time on-device content filtering and zero battery drain.'
     },
     faqs: [
       {
-        question: 'Should we build our mobile app with Flutter or React Native?',
-        answer: 'Both are premier cross-platform frameworks. We typically recommend Flutter when custom, pixel-perfect branding and heavy visual animation are prioritized, and React Native when your team already has React web expertise or requires heavy native JavaScript library sharing.'
+        question: 'Which platform and framework do you use for mobile app development?',
+        answer: 'We specialize strictly in Android mobile app development built exclusively with Flutter. This lets us ship fast, smooth, 60 FPS Android apps with custom Material UI and clean architecture.'
       },
       {
-        question: 'Can a cross-platform app access native phone features like camera and GPS?',
-        answer: 'Yes, 100%. Both Flutter and React Native provide native channel bridges that grant full hardware access to the camera, Bluetooth, GPS, biometrics, Apple HealthKit, and Google Fit.'
+        question: 'Can a Flutter Android app access native phone features like camera and GPS?',
+        answer: 'Yes, 100%. Flutter provides native Kotlin platform channels that grant full Android hardware access to the camera, Bluetooth, GPS, fingerprint biometrics, background services, and Google Health Connect.'
       },
       {
-        question: 'Will our app work when the user does not have an internet connection?',
-        answer: 'Yes. We engineer our mobile apps using an offline-first architecture. User actions are written to local on-device SQLite databases immediately and queued for background synchronization when connectivity is restored.'
+        question: 'Will our Android app work when the user does not have an internet connection?',
+        answer: 'Yes. We engineer our Flutter apps using an offline-first architecture. User actions are written to local on-device SQLite databases immediately and queued for background synchronization when connectivity is restored.'
       },
       {
-        question: 'Do you help get the app approved on the Apple App Store and Google Play?',
-        answer: 'Yes. We guide your app through the entire submission lifecycle: preparing screenshots, writing privacy policies, configuring export compliance, and resolving any app review team inquiries.'
+        question: 'Do you help publish and get the app approved on the Google Play Store?',
+        answer: 'Yes. We handle the complete Google Play Console release lifecycle: signed AAB builds, store screenshots, data safety declarations, privacy compliance, and resolving any Google Play review inquiries.'
       }
     ]
   },

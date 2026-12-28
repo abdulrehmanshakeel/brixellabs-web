@@ -25,7 +25,7 @@
 
 ### 3. Full-Stack Web & Mobile Architecture
 - Frontend: React 18, Next.js, Tailwind CSS, Framer Motion, TypeScript
-- Mobile: Flutter (Dart), React Native, Kotlin Android Native daemons
+- Mobile: Flutter (Dart), Kotlin Android Native daemons
 - Backend APIs: Django REST Framework, FastAPI (Python 3.11+), Node.js / Express
 - Databases: PostgreSQL, Redis (in-memory caching & session stores), MongoDB, SQLite
 - Cloud & CI/CD: Docker containers, Vercel, AWS ECS / Lambda, GitHub Actions, NGINX
@@ -61,9 +61,9 @@
 - URL: https://brixellabs.com/services/web-scraping
 - Focus: Distributed Playwright/Scrapy crawlers, Cloudflare Turnstile bypass, rotating proxy pools, automated ETL database sync.
 
-7. Mobile App Development (iOS & Android)
+7. Android Mobile App Development (Flutter)
 - URL: https://brixellabs.com/services/mobile-development
-- Focus: Cross-platform Flutter & React Native mobile apps with 60 FPS animations, native device sensors, offline-first sync.
+- Focus: High-performance Android mobile apps built exclusively with Flutter, 60 FPS animations, native device sensors, and offline-first sync.
 
 8. High-Throughput API Development & Integration
 - URL: https://brixellabs.com/services/api-development

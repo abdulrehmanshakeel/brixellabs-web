@@ -73,12 +73,12 @@ export const ServicesPage = ({ navigate, openConsultation }) => {
     {
       id: 'srv-mobiledev',
       serviceUrl: '/services/mobile-development',
-      title: 'Mobile Development',
-      desc: 'Native and cross-platform mobile apps for iOS and Android built for high reliability, offline sync, and smooth animations.',
+      title: 'Android Mobile Development',
+      desc: 'Fast, reliable Android mobile apps built exclusively with Flutter for smooth 60 FPS animations and offline sync.',
       icon: MobileDevIcon,
       caseStudyLink: '/case-studies/the-watcher',
       caseStudyTitle: 'See The Watcher Mobile App',
-      bullets: ['React Native & Flutter', 'Native Device Features & Sensors', 'Offline-First Cloud Sync'],
+      bullets: ['Flutter Android Development', 'Native Device Features & Sensors', 'Offline-First Cloud Sync'],
       gradient: 'from-blue-500/30 via-indigo-500/20 to-transparent'
     },
     {

@@ -59,8 +59,8 @@ export const servicesData = [
   {
     id: 'mobiledev',
     path: '/services/mobile-development',
-    title: 'Mobile Development',
-    description: 'Cross-platform iOS and Android apps built with Flutter and React Native.',
+    title: 'Android Mobile Development',
+    description: 'High-performance Android mobile apps built exclusively with Flutter.',
     icon: faMobileScreenButton,
     category: 'Design & Dev',
     gradient: 'from-blue-500/20 via-indigo-500/10 to-transparent'

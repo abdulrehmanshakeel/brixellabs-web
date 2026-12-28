@@ -125,8 +125,8 @@ const SEARCH_DATABASE = [
     icon: faDatabase
   },
   {
-    title: 'Mobile App Development',
-    desc: 'Cross-platform iOS and Android apps with 60 FPS animations using Flutter & React Native',
+    title: 'Android Mobile App Development',
+    desc: 'High-performance Android mobile apps with 60 FPS animations built exclusively with Flutter',
     path: '/services/mobile-development',
     category: 'Services',
     type: 'Service',
@@ -241,8 +241,8 @@ const SEARCH_DATABASE = [
     icon: faCode 
   },
   { 
-    title: 'Mobile App Engineering', 
-    desc: 'Cross-platform iOS and Android applications via Flutter & React Native', 
+    title: 'Android Mobile App Engineering', 
+    desc: 'High-performance Android applications built exclusively with Flutter', 
     path: '/services', 
     category: 'Services', 
     type: 'Capability', 

@@ -15,7 +15,7 @@ For full detailed technical documentation and system architecture specifications
 - [Web Development](https://brixellabs.com/services/web-development): Scalable React, Next.js, Django, Node.js microservices, distributed PostgreSQL databases, and Redis caching.
 - [Autonomous AI Agents](https://brixellabs.com/services/ai-agents): Stateful LangGraph multi-agent workflows, autonomous tool-calling loops, custom CRM/ERP connectors, self-operating task queues, and intelligent business process automations.
 - [Enterprise Web Scraping](https://brixellabs.com/services/web-scraping): Industrial web scraping clusters, Playwright/Scrapy automation, Cloudflare Turnstile bypass, rotating proxy pools, and structured ETL database loading.
-- [Mobile App Development](https://brixellabs.com/services/mobile-development): High-performance native and cross-platform mobile apps using Flutter and React Native with 60 FPS animations.
+- [Android Mobile App Development](https://brixellabs.com/services/mobile-development): High-performance Android mobile apps built exclusively with Flutter and 60 FPS animations.
 - [API Development & Integration](https://brixellabs.com/services/api-development): High-throughput REST & GraphQL APIs, secure database connectors, and seamless integration into existing legacy or modern systems.
 - [UI/UX Design & Prototypes](https://brixellabs.com/services/ui-ux-design): User research, interactive wireframing, high-fidelity Figma prototypes, and design token systems.
 - [Custom Software & SaaS Development](https://brixellabs.com/services/custom-software): Bespoke custom software engineering, multi-tenant cloud SaaS architectures, and enterprise business tools.

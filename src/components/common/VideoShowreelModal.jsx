@@ -43,7 +43,7 @@ export const VideoShowreelModal = ({ isOpen, onClose, defaultChannel = 0 }) => {
       badge: 'SAFE MOBILE APP',
       videoSrc: '/assets/videos/watcher-demo.mp4',
       description: 'Real-time mobile safety app protecting children from harmful online content with zero battery drain.',
-      metrics: { speed: 'Instant', platform: 'iOS & Android', type: 'Mobile AI', accuracy: '98.5%' },
+      metrics: { speed: 'Instant', platform: 'Android (Flutter)', type: 'Mobile AI', accuracy: '98.5%' },
     },
     {
       id: 'getscry-analytics',

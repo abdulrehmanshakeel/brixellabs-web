@@ -267,34 +267,34 @@ const ROUTES = [
   },
   {
     path: '/services/mobile-development',
-    title: 'Mobile App Development (iOS & Android) | BrixelLabs',
-    description: 'Production-grade cross-platform mobile apps built with Flutter and React Native. Smooth 60 FPS animations, native hardware access, and offline-first cloud sync.',
+    title: 'Android Mobile App Development (Flutter) | BrixelLabs',
+    description: 'Production-grade Android mobile apps built exclusively with Flutter. Smooth 60 FPS animations, native Android hardware access, and offline-first cloud sync.',
     canonical: `${BASE_URL}/services/mobile-development`,
-    h1: 'Mobile App Development for iOS & Android (Flutter & React Native)',
+    h1: 'Android Mobile App Development with Flutter',
     content: `
       <main id="main-content">
         <nav aria-label="Breadcrumb">
           <ol>
             <li><a href="/">Home</a></li> /
             <li><a href="/services">Services</a></li> /
-            <li aria-current="page">Mobile Development</li>
+            <li aria-current="page">Android Mobile Development</li>
           </ol>
         </nav>
-        <h1>Mobile App Development for iOS & Android (Flutter & React Native)</h1>
-        <p>BrixelLabs engineers high-performance cross-platform mobile applications using Flutter and React Native that deliver 100% native look-and-feel, hardware sensor access, and seamless app store releases.</p>
+        <h1>Android Mobile App Development with Flutter</h1>
+        <p>BrixelLabs engineers high-performance Android mobile applications exclusively with Flutter, delivering smooth 60 FPS animations, hardware sensor access, and Google Play Store releases.</p>
         <section>
-          <h2>Core Mobile Capabilities</h2>
+          <h2>Core Android Mobile Capabilities</h2>
           <ul>
-            <li>Cross-Platform Flutter & React Native Single-Codebase Engineering</li>
-            <li>Native Device Hardware & Sensor Integration (Camera, BLE, GPS, NFC)</li>
+            <li>Custom Flutter Android App Engineering</li>
+            <li>Native Android Device Hardware & Sensor Integration (Camera, BLE, GPS, NFC)</li>
             <li>Offline-First SQLite Architecture with Automated Cloud Reconciliation</li>
-            <li>Push Notifications (FCM) & Universal Deep Linking</li>
-            <li>Apple App Store & Google Play Store Submission Management</li>
+            <li>Push Notifications (FCM) & Android App Links</li>
+            <li>Google Play Store Submission Management</li>
           </ul>
         </section>
       </main>
     `,
-    breadcrumbs: [{ name: 'Home', url: `${BASE_URL}/` }, { name: 'Services', url: `${BASE_URL}/services` }, { name: 'Mobile Development', url: `${BASE_URL}/services/mobile-development` }]
+    breadcrumbs: [{ name: 'Home', url: `${BASE_URL}/` }, { name: 'Services', url: `${BASE_URL}/services` }, { name: 'Android Mobile Development', url: `${BASE_URL}/services/mobile-development` }]
   },
   {
     path: '/services/api-development',

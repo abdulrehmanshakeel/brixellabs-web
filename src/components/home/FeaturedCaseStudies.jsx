@@ -44,7 +44,7 @@ export const featuredProjects = [
     tag: 'Mobile App',
     category: 'Mobile Safety & AI',
     icon: faShieldHalved,
-    metric: 'iOS & Android · Zero Battery Drain',
+    metric: 'Android (Flutter) · Zero Battery Drain',
     description: 'On-device child safety mobile engine with 99.4% threat filtering and zero background battery drain.',
     link: '/case-studies/the-watcher',
     tags: ['On-Device Inference', 'Real-Time Alerts', '100% Privacy']

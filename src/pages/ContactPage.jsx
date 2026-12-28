@@ -9,7 +9,8 @@ import {
   faShieldHalved,
   faTriangleExclamation,
   faLocationDot,
-  faArrowUpRightFromSquare
+  faArrowUpRightFromSquare,
+  faCalendarDays
 } from '@fortawesome/free-solid-svg-icons';
 import { 
   faLinkedinIn, 
@@ -371,6 +372,28 @@ export const ContactPage = ({ navigate }) => {
             </p>
 
             <div className="space-y-3 pt-2">
+              <div className="flex items-center gap-2">
+                <a
+                  href="https://cal.com/brixellabs-mqdv2z"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex-1 flex items-center gap-3 p-3 rounded-xl bg-teal-500/10 border border-teal-400/40 hover:border-teal-300 hover:bg-teal-500/20 shadow-sm hover:shadow-[0_0_16px_rgba(0,229,208,0.35)] transition-all group no-underline"
+                  title="Book a Free Call on Cal.com"
+                >
+                  <div className="w-9 h-9 rounded-lg bg-teal-400 text-[#031422] flex items-center justify-center flex-shrink-0 shadow-md shadow-teal-950/40 group-hover:scale-105 transition-transform">
+                    <FontAwesomeIcon icon={faCalendarDays} className="w-4 h-4 text-[#031422]" />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="text-[11px] text-teal-300 font-mono flex items-center gap-1.5">
+                      <span>Book a Call (Cal.com)</span>
+                      <FontAwesomeIcon icon={faArrowUpRightFromSquare} className="text-[9px] text-teal-300 group-hover:translate-x-0.5 transition-transform" />
+                    </div>
+                    <div className="font-bold text-white text-sm truncate">Schedule Free Consultation</div>
+                  </div>
+                </a>
+                <CopyButton text="https://cal.com/brixellabs-mqdv2z" label="Copy" className="flex-shrink-0" />
+              </div>
+
               <div className="flex items-center gap-2">
                 <a 
                   href="mailto:brixellabs@gmail.com" 
