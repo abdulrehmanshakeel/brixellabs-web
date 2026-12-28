@@ -73,15 +73,6 @@ export const ConsultationModal = ({ isOpen, onClose }) => {
           <FontAwesomeIcon icon={faArrowUpRightFromSquare} className="w-3.5 h-3.5" />
         </a>
 
-        <a
-          href={CAL_BOOKING_URL}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="inline-block mt-3 text-xs font-mono text-cyan-400 hover:text-cyan-300 underline break-all"
-        >
-          cal.com/brixellabs-mqdv2z
-        </a>
-
         <p className="text-[11px] text-slate-400 mt-5">
           Free discovery call · No sales pressure · Direct with engineers
         </p>

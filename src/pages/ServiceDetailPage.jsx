@@ -131,26 +131,6 @@ export const ServiceDetailPage = ({ serviceSlug, navigate, openConsultation }) =
           )}
         </div>
 
-        {/* Metrics Grid */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-10 border-t border-slate-800/80">
-          {service.metrics.map((metric, idx) => (
-            <div 
-              key={idx}
-              className="p-5 rounded-2xl bg-[#041322]/80 border border-cyan-500/25 shadow-[0_4px_20px_rgba(0,0,0,0.4)]"
-            >
-              <div className="text-2xl sm:text-4xl font-black text-transparent bg-clip-text bg-gradient-to-r from-cyan-300 to-teal-200 tracking-tight">
-                {metric.value}
-              </div>
-              <div className="text-xs sm:text-sm font-bold text-white mt-1">
-                {metric.label}
-              </div>
-              <div className="text-[11px] font-mono text-slate-400 mt-0.5">
-                {metric.hint}
-              </div>
-            </div>
-          ))}
-        </div>
-
       </header>
 
       {/* Problem vs Our Solution Matrix */}
