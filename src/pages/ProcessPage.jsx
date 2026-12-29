@@ -148,9 +148,6 @@ export const ProcessPage = ({ navigate, openConsultation }) => {
       <section className="mt-20 pt-16 border-t border-slate-800/80">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-8 text-left">
           <div className="space-y-2 max-w-xl">
-            <span className="text-xs font-mono text-cyan-400 uppercase tracking-widest font-semibold">
-              Ready To Deploy?
-            </span>
             <h2 className="text-3xl sm:text-4xl font-extrabold text-white tracking-tight">
               Start Your Project With Us
             </h2>

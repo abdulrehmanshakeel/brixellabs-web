@@ -199,9 +199,6 @@ export const OurWorkPage = ({ navigate }) => {
       {/* Live Demo Booking CTA */}
       <div className="mt-16 pt-12 border-t border-slate-800/80 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
         <div className="space-y-2 max-w-2xl">
-          <span className="text-xs font-mono text-cyan-400 uppercase tracking-widest font-semibold">
-            Live Walkthrough
-          </span>
           <h2 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
             Want a Live Demo of Any Case Study?
           </h2>
