@@ -22,6 +22,91 @@ from .views import (
     DataDeletionRequestView,
     UnsubscribeView
 )
+from .crm_clients_views import (
+    CRMClientDetailView,
+    CRMClientListView,
+    CRMClientOwnersView,
+    CRMClientPrivateNoteListView,
+    CRMLeadConvertToClientView,
+    CRMLeadPrivateNoteListView,
+    CRMPrivateNoteDetailView,
+)
+from .crm_deals_views import (
+    CRMDealDetailView,
+    CRMDealListView,
+    CRMDealLostView,
+    CRMDealOwnersView,
+    CRMDealWonView,
+    CRMProposalDetailView,
+    CRMProposalExportView,
+    CRMProposalListView,
+    CRMProposalSendView,
+    CRMProposalStatusView,
+)
+from .crm_emails_views import (
+    CRMEmailLogDetailView,
+    CRMEmailLogListView,
+    CRMEmailPreviewView,
+    CRMEmailSendView,
+    CRMEmailStatusView,
+    CRMEmailTemplateDetailView,
+    CRMEmailTemplateListView,
+    CRMEmailTemplateSeedView,
+)
+from .crm_tasks_views import (
+    CRMNotificationCheckDeadlinesView,
+    CRMNotificationListView,
+    CRMNotificationMarkAllReadView,
+    CRMNotificationMarkReadView,
+    CRMNotificationUnreadCountView,
+    CRMTaskAssigneesView,
+    CRMTaskDetailView,
+    CRMTaskListView,
+)
+from .crm_projects_views import (
+    CRMProjectDetailView,
+    CRMProjectFileDetailView,
+    CRMProjectFileUploadView,
+    CRMProjectListView,
+    CRMProjectTeamOptionsView,
+)
+from .crm_invoices_views import (
+    CRMInvoiceCheckOverdueView,
+    CRMInvoiceDetailView,
+    CRMInvoiceListView,
+    CRMInvoicePDFView,
+    CRMInvoicePaymentCreateView,
+    CRMInvoiceSendView,
+    CRMInvoiceStatusView,
+)
+from .crm_automations_views import (
+    CRMAutomationDetailView,
+    CRMAutomationDryRunView,
+    CRMAutomationListView,
+    CRMAutomationRunCancelView,
+    CRMAutomationRunDueView,
+    CRMAutomationRunListView,
+    CRMAutomationRunRetryView,
+    CRMAutomationSeedView,
+)
+from .crm_reports_views import (
+    CRMReportsExportCSVView,
+    CRMReportsOverviewView,
+)
+from .crm_settings_audit_views import (
+    CRMAuditLogListView,
+    CRMSettingsView,
+)
+from .crm_views import (
+    CRMLeadDetailView,
+    CRMLeadDuplicateCheckView,
+    CRMLeadListView,
+    CRMLeadOwnersView,
+    CRMLeadStageView,
+    CRMMeView,
+    CRMOverviewView,
+    CRMSectionFoundationView,
+)
 
 router = DefaultRouter()
 router.register(r'inquiries', InquiryViewSet, basename='inquiry')
@@ -43,6 +128,73 @@ urlpatterns = [
 
     # Admin Command Center KPIs
     path('admin/stats/', AdminDashboardStatsView.as_view(), name='admin-stats'),
+
+    # CRM Foundation (permission-enforced, reuses existing auth & models)
+    path('crm/me/', CRMMeView.as_view(), name='crm-me'),
+    path('crm/overview/', CRMOverviewView.as_view(), name='crm-overview'),
+    path('crm/leads/', CRMLeadListView.as_view(), name='crm-leads-list'),
+    path('crm/leads/owners/', CRMLeadOwnersView.as_view(), name='crm-leads-owners'),
+    path('crm/leads/check-duplicate/', CRMLeadDuplicateCheckView.as_view(), name='crm-leads-check-duplicate'),
+    path('crm/leads/<str:lead_id>/stage/', CRMLeadStageView.as_view(), name='crm-leads-stage'),
+    path('crm/leads/<str:lead_id>/convert-to-client/', CRMLeadConvertToClientView.as_view(), name='crm-leads-convert-to-client'),
+    path('crm/leads/<str:lead_id>/notes/', CRMLeadPrivateNoteListView.as_view(), name='crm-leads-notes'),
+    path('crm/leads/<str:lead_id>/', CRMLeadDetailView.as_view(), name='crm-leads-detail'),
+    path('crm/clients/', CRMClientListView.as_view(), name='crm-clients-list'),
+    path('crm/clients/owners/', CRMClientOwnersView.as_view(), name='crm-clients-owners'),
+    path('crm/clients/<str:client_id>/notes/', CRMClientPrivateNoteListView.as_view(), name='crm-clients-notes'),
+    path('crm/clients/<str:client_id>/', CRMClientDetailView.as_view(), name='crm-clients-detail'),
+    path('crm/notes/<str:note_id>/', CRMPrivateNoteDetailView.as_view(), name='crm-private-note-detail'),
+    path('crm/deals/', CRMDealListView.as_view(), name='crm-deals-list'),
+    path('crm/deals/owners/', CRMDealOwnersView.as_view(), name='crm-deals-owners'),
+    path('crm/deals/<str:deal_id>/won/', CRMDealWonView.as_view(), name='crm-deals-won'),
+    path('crm/deals/<str:deal_id>/lost/', CRMDealLostView.as_view(), name='crm-deals-lost'),
+    path('crm/deals/<str:deal_id>/', CRMDealDetailView.as_view(), name='crm-deals-detail'),
+    path('crm/proposals/', CRMProposalListView.as_view(), name='crm-proposals-list'),
+    path('crm/proposals/<str:proposal_id>/send/', CRMProposalSendView.as_view(), name='crm-proposals-send'),
+    path('crm/proposals/<str:proposal_id>/status/', CRMProposalStatusView.as_view(), name='crm-proposals-status'),
+    path('crm/proposals/<str:proposal_id>/export/', CRMProposalExportView.as_view(), name='crm-proposals-export'),
+    path('crm/proposals/<str:proposal_id>/', CRMProposalDetailView.as_view(), name='crm-proposals-detail'),
+    path('crm/emails/status/', CRMEmailStatusView.as_view(), name='crm-emails-status'),
+    path('crm/emails/templates/', CRMEmailTemplateListView.as_view(), name='crm-emails-templates'),
+    path('crm/emails/templates/seed-defaults/', CRMEmailTemplateSeedView.as_view(), name='crm-emails-templates-seed'),
+    path('crm/emails/templates/<str:template_id>/', CRMEmailTemplateDetailView.as_view(), name='crm-emails-template-detail'),
+    path('crm/emails/preview/', CRMEmailPreviewView.as_view(), name='crm-emails-preview'),
+    path('crm/emails/send/', CRMEmailSendView.as_view(), name='crm-emails-send'),
+    path('crm/emails/history/', CRMEmailLogListView.as_view(), name='crm-emails-history'),
+    path('crm/emails/history/<str:log_id>/', CRMEmailLogDetailView.as_view(), name='crm-emails-history-detail'),
+    path('crm/tasks/', CRMTaskListView.as_view(), name='crm-tasks-list'),
+    path('crm/tasks/assignees/', CRMTaskAssigneesView.as_view(), name='crm-tasks-assignees'),
+    path('crm/tasks/<str:task_id>/', CRMTaskDetailView.as_view(), name='crm-tasks-detail'),
+    path('crm/notifications/', CRMNotificationListView.as_view(), name='crm-notifications-list'),
+    path('crm/notifications/unread-count/', CRMNotificationUnreadCountView.as_view(), name='crm-notifications-unread-count'),
+    path('crm/notifications/mark-all-read/', CRMNotificationMarkAllReadView.as_view(), name='crm-notifications-mark-all-read'),
+    path('crm/notifications/check-deadlines/', CRMNotificationCheckDeadlinesView.as_view(), name='crm-notifications-check-deadlines'),
+    path('crm/notifications/<str:notif_id>/read/', CRMNotificationMarkReadView.as_view(), name='crm-notifications-mark-read'),
+    path('crm/projects/', CRMProjectListView.as_view(), name='crm-projects-list'),
+    path('crm/projects/team/', CRMProjectTeamOptionsView.as_view(), name='crm-projects-team'),
+    path('crm/projects/<str:project_id>/files/', CRMProjectFileUploadView.as_view(), name='crm-projects-file-upload'),
+    path('crm/projects/<str:project_id>/files/<str:file_id>/', CRMProjectFileDetailView.as_view(), name='crm-projects-file-detail'),
+    path('crm/projects/<str:project_id>/', CRMProjectDetailView.as_view(), name='crm-projects-detail'),
+    path('crm/invoices/', CRMInvoiceListView.as_view(), name='crm-invoices-list'),
+    path('crm/invoices/check-overdue/', CRMInvoiceCheckOverdueView.as_view(), name='crm-invoices-check-overdue'),
+    path('crm/invoices/<str:invoice_id>/status/', CRMInvoiceStatusView.as_view(), name='crm-invoices-status'),
+    path('crm/invoices/<str:invoice_id>/payments/', CRMInvoicePaymentCreateView.as_view(), name='crm-invoices-payments'),
+    path('crm/invoices/<str:invoice_id>/pdf/', CRMInvoicePDFView.as_view(), name='crm-invoices-pdf'),
+    path('crm/invoices/<str:invoice_id>/send/', CRMInvoiceSendView.as_view(), name='crm-invoices-send'),
+    path('crm/invoices/<str:invoice_id>/', CRMInvoiceDetailView.as_view(), name='crm-invoices-detail'),
+    path('crm/automations/', CRMAutomationListView.as_view(), name='crm-automations-list'),
+    path('crm/automations/seed-defaults/', CRMAutomationSeedView.as_view(), name='crm-automations-seed'),
+    path('crm/automations/run-due/', CRMAutomationRunDueView.as_view(), name='crm-automations-run-due'),
+    path('crm/automations/runs/', CRMAutomationRunListView.as_view(), name='crm-automations-runs'),
+    path('crm/automations/runs/<str:run_id>/retry/', CRMAutomationRunRetryView.as_view(), name='crm-automations-run-retry'),
+    path('crm/automations/runs/<str:run_id>/cancel/', CRMAutomationRunCancelView.as_view(), name='crm-automations-run-cancel'),
+    path('crm/automations/<str:workflow_id>/dry-run/', CRMAutomationDryRunView.as_view(), name='crm-automations-dry-run'),
+    path('crm/automations/<str:workflow_id>/', CRMAutomationDetailView.as_view(), name='crm-automations-detail'),
+    path('crm/reports/export/', CRMReportsExportCSVView.as_view(), name='crm-reports-export'),
+    path('crm/reports/', CRMReportsOverviewView.as_view(), name='crm-reports-overview'),
+    path('crm/audit-logs/', CRMAuditLogListView.as_view(), name='crm-audit-logs'),
+    path('crm/settings/', CRMSettingsView.as_view(), name='crm-settings'),
+    path('crm/sections/<slug:section>/', CRMSectionFoundationView.as_view(), name='crm-section-foundation'),
 
     # High-Performance Cache Diagnostics
     path('cache/metrics/', CacheMetricsView.as_view(), name='cache-metrics'),

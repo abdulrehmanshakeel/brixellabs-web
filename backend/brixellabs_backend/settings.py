@@ -313,6 +313,7 @@ REST_FRAMEWORK = {
         'newsletter': '5/hour',
         'auth_login': '5/min',
         'crash_report': '60/min',
+        'crm_email_send': os.environ.get('CRM_EMAIL_SEND_THROTTLE', '20/hour'),
     },
     'DEFAULT_PAGINATION_CLASS': None,
     'EXCEPTION_HANDLER': 'core.exceptions.custom_exception_handler',

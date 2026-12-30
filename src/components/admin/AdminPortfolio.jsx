@@ -1,10 +1,13 @@
 import React, { useState } from 'react';
 import { 
-  Search, Plus, Edit2, Trash2, Star, X
+  Search, Plus, Edit2, Trash2, Star, X, FolderKanban, Globe
 } from 'lucide-react';
 import { adminStorage } from '../../utils/adminStorage';
+import CRMProjects from './crm/CRMProjects';
 
-export default function AdminPortfolio({ portfolio = [], onRefresh, showToast }) {
+export default function AdminPortfolio({ portfolio = [], onRefresh, showToast, crmProfile = null, onNavigateTab }) {
+  const canViewCrmProjects = Array.isArray(crmProfile?.allowed_sections) && crmProfile.allowed_sections.includes('projects');
+  const [sectionTab, setSectionTab] = useState('portfolio'); // 'portfolio' | 'crm'
   const [searchTerm, setSearchTerm] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('all');
   const [editingItem, setEditingItem] = useState(null);
@@ -114,6 +117,45 @@ export default function AdminPortfolio({ portfolio = [], onRefresh, showToast })
 
   return (
     <div className="space-y-4 max-w-6xl mx-auto">
+      {/* Unified Projects Mode Switcher (reuses existing Projects section; no competing duplicate) */}
+      {canViewCrmProjects ? (
+        <div role="tablist" aria-label="Projects workspace mode" className="flex flex-wrap items-center gap-2 border-b border-white/[0.08] pb-2 text-xs">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={sectionTab === 'portfolio'}
+            onClick={() => setSectionTab('portfolio')}
+            className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg font-semibold cursor-pointer ${
+              sectionTab === 'portfolio' ? 'bg-white/10 text-white border border-white/20' : 'text-slate-400 hover:text-white border border-transparent'
+            }`}
+          >
+            <Globe className="w-3.5 h-3.5" />
+            <span>Public Portfolio ({portfolio.length})</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={sectionTab === 'crm'}
+            onClick={() => setSectionTab('crm')}
+            className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg font-semibold cursor-pointer ${
+              sectionTab === 'crm' ? 'bg-[#2DD8C9] text-[#0A1E2B]' : 'text-slate-300 hover:text-white border border-white/10 bg-white/[0.03]'
+            }`}
+          >
+            <FolderKanban className="w-3.5 h-3.5" />
+            <span>Client Delivery (CRM)</span>
+          </button>
+        </div>
+      ) : null}
+
+      {sectionTab === 'crm' && canViewCrmProjects ? (
+        <CRMProjects
+          embedded
+          crmProfile={crmProfile}
+          onNavigateTab={onNavigateTab}
+          showToast={showToast}
+        />
+      ) : (
+      <>
       {/* Top Filter & Search */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 rounded-xl bg-white/[0.02] border border-white/[0.06]">
         <div className="flex flex-wrap items-center gap-2">
@@ -347,6 +389,8 @@ export default function AdminPortfolio({ portfolio = [], onRefresh, showToast })
             </form>
           </div>
         </div>
+      )}
+      </>
       )}
     </div>
   );

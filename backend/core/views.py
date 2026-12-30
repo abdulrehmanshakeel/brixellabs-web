@@ -11,26 +11,44 @@ from rest_framework.response import Response
 from rest_framework.decorators import action
 from rest_framework_simplejwt.tokens import RefreshToken
 from django.contrib.auth import authenticate
+from django.db import IntegrityError, transaction
 from django.db.models import Count, Q
+from django.http import HttpResponse
 from django.utils import timezone
+from django.utils.dateparse import parse_date
+import csv
+import io
+import uuid
 
 from .models import (
-    Inquiry, Service, PortfolioItem, TeamMember, SiteSetting, 
+    Inquiry, InquiryReply, CRMLead, CRMEmailLog, Service, PortfolioItem, TeamMember, SiteSetting,
     AuditLog, NewsletterSubscriber, CrashReport, AppVersion, Admin2FA
 )
+from django.conf import settings
 from .serializers import (
-    InquirySerializer, 
-    ServiceSerializer, 
-    PortfolioItemSerializer, 
-    TeamMemberSerializer, 
-    SiteSettingSerializer, 
+    InquirySerializer,
+    InquiryDetailSerializer,
+    InquiryTriageUpdateSerializer,
+    InquiryReplySerializer,
+    InquiryReplyInputSerializer,
+    CRMLeadSerializer,
+    ServiceSerializer,
+    PortfolioItemSerializer,
+    TeamMemberSerializer,
+    SiteSettingSerializer,
     AuditLogSerializer,
     NewsletterSubscriberSerializer,
     CrashReportSerializer,
     AppVersionSerializer
 )
 from .permissions import IsAdminOrReadOnly, InquiryPermission, IsStrictStaffUser
-from .emails import send_inquiry_emails_async, send_newsletter_welcome_async
+from .crm_permissions import resolve_crm_role
+from .emails import (
+    get_email_integration_status,
+    send_inquiry_emails_async,
+    send_inquiry_reply,
+    send_newsletter_welcome_async,
+)
 from .two_factor import (
     generate_base32_secret, 
     generate_backup_codes, 
@@ -55,38 +73,237 @@ from .cache_utils import (
 import hashlib
 
 
+def _csv_safe(value):
+    """Neutralize spreadsheet formula injection (CWE-1236) in exported CSV cells."""
+    text = str(value if value is not None else '')
+    dangerous = ('=', '+', '-', '@', '\t', '\r')
+    stripped = text.lstrip(' ')
+    if text and (text[0] in dangerous or (stripped and stripped[0] in dangerous)):
+        return "'" + text
+    return text
+
+
+def _get_request_ip(request):
+    forwarded = request.META.get('HTTP_X_FORWARDED_FOR', '')
+    if forwarded:
+        return forwarded.split(',')[0].strip() or None
+    return request.META.get('REMOTE_ADDR')
+
+
 class InquiryViewSet(viewsets.ModelViewSet):
     """
-    API endpoint for managing client consultation requests and contact leads.
-    Protected by Cloudflare Turnstile bot detection and anti-spam validation.
+    API endpoint for managing client consultation requests, messages, and contact leads.
+    Protected by honeypot anti-spam check, Cloudflare Turnstile, throttling, input sanitization,
+    and server-side CRM RBAC.
     """
-    queryset = Inquiry.objects.all()
+    queryset = Inquiry.objects.select_related('crm_lead').annotate(_reply_count=Count('replies'))
     serializer_class = InquirySerializer
     permission_classes = [InquiryPermission]
     throttle_scope = 'inquiry_create'
 
+    ALLOWED_SORTS = {
+        'created_at': 'created_at',
+        '-created_at': '-created_at',
+        'updated_at': 'updated_at',
+        '-updated_at': '-updated_at',
+        'name': 'name',
+        '-name': '-name',
+        'status': 'status',
+        '-status': '-status',
+        'priority': 'priority',
+        '-priority': '-priority',
+        'is_read': 'is_read',
+        '-is_read': '-is_read',
+    }
+
+    def get_serializer_class(self):
+        if self.action == 'retrieve':
+            return InquiryDetailSerializer
+        if self.action in ('update', 'partial_update'):
+            return InquiryTriageUpdateSerializer
+        return InquirySerializer
+
+    def get_throttles(self):
+        # Apply strict public creation throttle only on anonymous POST create
+        if self.action == 'create':
+            return super().get_throttles()
+        return []
+
+    def get_queryset(self):
+        qs = Inquiry.objects.select_related('crm_lead').annotate(_reply_count=Count('replies'))
+        if self.action != 'list':
+            # Allow detail/restore actions on soft-deleted rows only for CRM Admin
+            role = resolve_crm_role(self.request.user)
+            if role != 'admin':
+                qs = qs.filter(is_deleted=False)
+            return qs
+
+        params = self.request.query_params
+        role = resolve_crm_role(self.request.user)
+
+        deleted_filter = (params.get('deleted') or 'false').strip().lower()
+        if role == 'admin':
+            if deleted_filter == 'true':
+                qs = qs.filter(is_deleted=True)
+            elif deleted_filter == 'all':
+                pass
+            else:
+                qs = qs.filter(is_deleted=False)
+        else:
+            qs = qs.filter(is_deleted=False)
+
+        search = (params.get('q') or params.get('search') or '').strip()
+        if search:
+            qs = qs.filter(
+                Q(id__icontains=search)
+                | Q(name__icontains=search)
+                | Q(email__icontains=search)
+                | Q(company__icontains=search)
+                | Q(phone__icontains=search)
+                | Q(country__icontains=search)
+                | Q(service__icontains=search)
+                | Q(budget__icontains=search)
+                | Q(project_brief__icontains=search)
+                | Q(source__icontains=search)
+            )
+
+        status_filter = (params.get('status') or '').strip()
+        if status_filter and status_filter.lower() != 'all':
+            qs = qs.filter(status__iexact=status_filter)
+
+        archived_filter = (params.get('archived') or '').strip().lower()
+        if archived_filter == 'true':
+            qs = qs.filter(Q(status__iexact='Archived') | Q(archived_at__isnull=False))
+        elif archived_filter == 'false':
+            qs = qs.exclude(Q(status__iexact='Archived') | Q(archived_at__isnull=False))
+
+        read_filter = (params.get('read') or '').strip().lower()
+        if read_filter == 'read':
+            qs = qs.filter(is_read=True)
+        elif read_filter == 'unread':
+            qs = qs.filter(is_read=False)
+
+        converted_filter = (params.get('converted') or '').strip().lower()
+        if converted_filter == 'true':
+            qs = qs.filter(crm_lead__isnull=False)
+        elif converted_filter == 'false':
+            qs = qs.filter(crm_lead__isnull=True)
+
+        priority_filter = (params.get('priority') or '').strip()
+        if priority_filter and priority_filter.lower() != 'all':
+            qs = qs.filter(priority__iexact=priority_filter)
+
+        source_filter = (params.get('source') or '').strip()
+        if source_filter and source_filter.lower() != 'all':
+            qs = qs.filter(source__iexact=source_filter)
+
+        service_filter = (params.get('service') or '').strip()
+        if service_filter and service_filter.lower() != 'all':
+            qs = qs.filter(service__icontains=service_filter)
+
+        date_from = parse_date((params.get('date_from') or '').strip())
+        if date_from:
+            qs = qs.filter(created_at__date__gte=date_from)
+
+        date_to = parse_date((params.get('date_to') or '').strip())
+        if date_to:
+            qs = qs.filter(created_at__date__lte=date_to)
+
+        sort_key = (params.get('sort') or params.get('ordering') or '-created_at').strip()
+        qs = qs.order_by(self.ALLOWED_SORTS.get(sort_key, '-created_at'))
+        return qs
+
+    def _get_summary_counts(self, user):
+        role = resolve_crm_role(user)
+        active_qs = Inquiry.objects.filter(is_deleted=False)
+        return {
+            'total': active_qs.count(),
+            'unread': active_qs.filter(is_read=False).count(),
+            'new': active_qs.filter(status__iexact='New').count(),
+            'archived': active_qs.filter(Q(status__iexact='Archived') | Q(archived_at__isnull=False)).count(),
+            'converted': active_qs.filter(crm_lead__isnull=False).count(),
+            'deleted': Inquiry.objects.filter(is_deleted=True).count() if role == 'admin' else 0,
+        }
+
+    def list(self, request, *args, **kwargs):
+        queryset = self.filter_queryset(self.get_queryset())
+        page_param = request.query_params.get('page')
+        page_size_param = request.query_params.get('page_size')
+
+        if page_param is None and page_size_param is None:
+            serializer = self.get_serializer(queryset, many=True)
+            return Response(serializer.data)
+
+        try:
+            page = max(1, int(page_param or 1))
+        except (TypeError, ValueError):
+            page = 1
+
+        try:
+            page_size = min(100, max(1, int(page_size_param or 15)))
+        except (TypeError, ValueError):
+            page_size = 15
+
+        total_count = queryset.count()
+        total_pages = max(1, (total_count + page_size - 1) // page_size)
+        if page > total_pages:
+            page = total_pages
+        offset = (page - 1) * page_size
+        items = queryset[offset:offset + page_size]
+        serializer = self.get_serializer(items, many=True)
+
+        return Response({
+            'count': total_count,
+            'page': page,
+            'page_size': page_size,
+            'total_pages': total_pages,
+            'next': page + 1 if page < total_pages else None,
+            'previous': page - 1 if page > 1 else None,
+            'summary': self._get_summary_counts(request.user),
+            'results': serializer.data,
+        })
+
     def create(self, request, *args, **kwargs):
+        # Server-side honeypot spam protection
+        honeypot_val = (
+            request.data.get('_hp_check')
+            or request.data.get('honeypot')
+            or ''
+        )
+        if str(honeypot_val).strip():
+            AuditLog.objects.create(
+                action="Spam Inquiry Blocked",
+                details="Public inquiry rejected by server-side honeypot check.",
+                user="AntiSpamGuard",
+                ip_address=_get_request_ip(request),
+            )
+            return Response(
+                {"error": "Submission could not be accepted."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
         turnstile_secret = os.environ.get('CLOUDFLARE_TURNSTILE_SECRET_KEY')
-        turnstile_token = request.data.get('turnstile_token') or request.data.get('cf_turnstile_response')
+        turnstile_token = str(
+            request.data.get('turnstile_token') or request.data.get('cf_turnstile_response') or ''
+        ).strip()
 
         # If server has Cloudflare Turnstile Secret Key configured, verify token with Cloudflare
         if turnstile_secret:
-            if not turnstile_token or turnstile_token in ['cf-turnstile-verified-token', 'cf-fallback-token', 'cf-offline-token']:
-                # Allow dev tokens only if in DEBUG mode
-                is_debug = os.environ.get('DEBUG', 'False').lower() in ['true', '1', 't']
-                if not is_debug and not turnstile_token:
-                    return Response(
-                        {"error": "Cloudflare bot detection challenge token required."},
-                        status=status.HTTP_400_BAD_REQUEST
-                    )
-            
-            if turnstile_token and not turnstile_token.startswith('cf-'):
+            is_debug = bool(getattr(settings, 'DEBUG', False))
+            placeholder_tokens = {'cf-turnstile-verified-token', 'cf-fallback-token', 'cf-offline-token'}
+            if not is_debug and (not turnstile_token or turnstile_token in placeholder_tokens or turnstile_token.startswith('cf-')):
+                return Response(
+                    {"error": "Valid Cloudflare bot detection challenge token required."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+            if turnstile_token and not (is_debug and turnstile_token.startswith('cf-')):
                 try:
                     cf_url = "https://challenges.cloudflare.com/turnstile/v0/siteverify"
                     post_data = urllib.parse.urlencode({
                         'secret': turnstile_secret,
                         'response': turnstile_token,
-                        'remoteip': request.META.get('REMOTE_ADDR')
+                        'remoteip': _get_request_ip(request)
                     }).encode('utf-8')
 
                     req = urllib.request.Request(
@@ -103,44 +320,446 @@ class InquiryViewSet(viewsets.ModelViewSet):
                             )
                 except Exception as e:
                     logger.warning(f"Cloudflare verification warning: {e}")
+                    if not is_debug:
+                        return Response(
+                            {"error": "Bot verification service is temporarily unavailable. Please try again."},
+                            status=status.HTTP_503_SERVICE_UNAVAILABLE,
+                        )
 
         return super().create(request, *args, **kwargs)
 
     def perform_create(self, serializer):
         inquiry = serializer.save()
         invalidate_cache(CACHE_KEY_ADMIN_STATS)
-        # Log lead submission in AuditLog
         AuditLog.objects.create(
             action="New Inquiry Created",
-            details=f"Lead '{inquiry.name}' ({inquiry.company or inquiry.email}) submitted via {inquiry.source}.",
+            details=f"Inquiry #{inquiry.id} from '{inquiry.name}' ({inquiry.company or inquiry.email}) via {inquiry.source}.",
             user="Public Client Lead",
-            ip_address=self.request.META.get('REMOTE_ADDR')
+            ip_address=_get_request_ip(self.request)
         )
-        # Dispatch email notifications to Admin and Client asynchronously
+        from .notifications_service import notify_role_users
+        notify_role_users(
+            ('admin', 'sales'),
+            event_type='new_inquiry',
+            title=f"New inquiry: {inquiry.name}",
+            message=f"{inquiry.service or 'General inquiry'} from {inquiry.company or inquiry.email}.",
+            severity='info',
+            related_type='inquiry',
+            related_id=inquiry.id,
+            link_path=f"/admin/messages?inquiry={inquiry.id}",
+            dedupe_key=f"new_inquiry:{inquiry.id}",
+        )
         send_inquiry_emails_async(inquiry)
+        from .automation_engine import enqueue_automation_event
+        enqueue_automation_event(
+            'inquiry_created', 'inquiry', inquiry.id,
+            payload={
+                'name': inquiry.name, 'email': inquiry.email,
+                'company': inquiry.company, 'country': inquiry.country,
+                'service': inquiry.service, 'budget': inquiry.budget,
+                'source': inquiry.source, 'has_email': bool(inquiry.email),
+                'ack_already_sent': True,
+            },
+            origin='public_inquiry',
+        )
+
+    def update(self, request, *args, **kwargs):
+        instance = self.get_object()
+        if instance.is_deleted:
+            return Response(
+                {'detail': 'Restore this inquiry from trash before modifying it.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        partial = kwargs.pop('partial', False)
+        serializer = self.get_serializer(instance, data=request.data, partial=partial)
+        serializer.is_valid(raise_exception=True)
+        self.perform_update(serializer)
+        return Response(InquiryDetailSerializer(instance).data, status=status.HTTP_200_OK)
 
     def perform_update(self, serializer):
         old_obj = self.get_object()
-        inquiry = serializer.save()
+        new_status = serializer.validated_data.get('status', old_obj.status)
+        extra_kwargs = {}
+        if new_status == 'Archived' and old_obj.archived_at is None:
+            extra_kwargs['archived_at'] = timezone.now()
+        elif new_status != 'Archived' and old_obj.status == 'Archived':
+            extra_kwargs['archived_at'] = None
+
+        inquiry = serializer.save(**extra_kwargs)
         invalidate_cache(CACHE_KEY_ADMIN_STATS)
         user_name = self.request.user.username if self.request.user.is_authenticated else "Admin"
         AuditLog.objects.create(
             action="Inquiry Updated",
             details=f"Inquiry #{inquiry.id} updated. Status: '{inquiry.status}', Priority: '{inquiry.priority}'.",
             user=user_name,
-            ip_address=self.request.META.get('REMOTE_ADDR')
+            ip_address=_get_request_ip(self.request)
         )
 
-    def perform_destroy(self, instance):
-        user_name = self.request.user.username if self.request.user.is_authenticated else "Admin"
-        AuditLog.objects.create(
-            action="Inquiry Deleted",
-            details=f"Inquiry #{instance.id} for '{instance.name}' was permanently removed.",
-            user=user_name,
-            ip_address=self.request.META.get('REMOTE_ADDR')
-        )
-        instance.delete()
+    def destroy(self, request, *args, **kwargs):
+        """Safe soft-delete: retains inquiry content & history for audit and restoration."""
+        instance = self.get_object()
+        if instance.is_deleted:
+            return Response(
+                {'detail': 'Inquiry is already in trash.', 'id': instance.id},
+                status=status.HTTP_200_OK,
+            )
+
+        user_name = request.user.username if request.user.is_authenticated else "Admin"
+        instance.is_deleted = True
+        instance.deleted_at = timezone.now()
+        instance.deleted_by = user_name
+        instance.save(update_fields=['is_deleted', 'deleted_at', 'deleted_by', 'updated_at'])
         invalidate_cache(CACHE_KEY_ADMIN_STATS)
+
+        AuditLog.objects.create(
+            action="Inquiry Soft-Deleted",
+            details=f"Inquiry #{instance.id} for '{instance.name}' moved to trash (recoverable).",
+            user=user_name,
+            ip_address=_get_request_ip(request)
+        )
+        return Response(
+            {'detail': 'Inquiry moved to trash.', 'id': instance.id, 'is_deleted': True},
+            status=status.HTTP_200_OK,
+        )
+
+    @action(detail=True, methods=['post'], url_path='restore')
+    def restore(self, request, pk=None):
+        instance = self.get_object()
+        if not instance.is_deleted:
+            return Response(
+                InquiryDetailSerializer(instance).data,
+                status=status.HTTP_200_OK,
+            )
+        instance.is_deleted = False
+        instance.deleted_at = None
+        instance.deleted_by = ''
+        instance.save(update_fields=['is_deleted', 'deleted_at', 'deleted_by', 'updated_at'])
+        invalidate_cache(CACHE_KEY_ADMIN_STATS)
+
+        AuditLog.objects.create(
+            action="Inquiry Restored",
+            details=f"Inquiry #{instance.id} for '{instance.name}' restored from trash.",
+            user=request.user.username,
+            ip_address=_get_request_ip(request)
+        )
+        return Response(InquiryDetailSerializer(instance).data, status=status.HTTP_200_OK)
+
+    @action(detail=True, methods=['post'], url_path='read')
+    def mark_read(self, request, pk=None):
+        instance = self.get_object()
+        if instance.is_deleted:
+            return Response(
+                {'detail': 'Restore this inquiry from trash before modifying it.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        if not instance.is_read:
+            instance.is_read = True
+            instance.read_at = timezone.now()
+            instance.save(update_fields=['is_read', 'read_at', 'updated_at'])
+            AuditLog.objects.create(
+                action="Inquiry Marked Read",
+                details=f"Inquiry #{instance.id} marked as read.",
+                user=request.user.username,
+                ip_address=_get_request_ip(request)
+            )
+        return Response(InquiryDetailSerializer(instance).data, status=status.HTTP_200_OK)
+
+    @action(detail=True, methods=['post'], url_path='unread')
+    def mark_unread(self, request, pk=None):
+        instance = self.get_object()
+        if instance.is_deleted:
+            return Response(
+                {'detail': 'Restore this inquiry from trash before modifying it.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        if instance.is_read:
+            instance.is_read = False
+            instance.read_at = None
+            instance.save(update_fields=['is_read', 'read_at', 'updated_at'])
+            AuditLog.objects.create(
+                action="Inquiry Marked Unread",
+                details=f"Inquiry #{instance.id} marked as unread.",
+                user=request.user.username,
+                ip_address=_get_request_ip(request)
+            )
+        return Response(InquiryDetailSerializer(instance).data, status=status.HTTP_200_OK)
+
+    @action(detail=True, methods=['post'], url_path='archive')
+    def archive(self, request, pk=None):
+        instance = self.get_object()
+        if instance.is_deleted:
+            return Response(
+                {'detail': 'Restore this inquiry from trash before archiving it.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        instance.status = 'Archived'
+        instance.archived_at = timezone.now()
+        instance.save(update_fields=['status', 'archived_at', 'updated_at'])
+        invalidate_cache(CACHE_KEY_ADMIN_STATS)
+        AuditLog.objects.create(
+            action="Inquiry Archived",
+            details=f"Inquiry #{instance.id} archived.",
+            user=request.user.username,
+            ip_address=_get_request_ip(request)
+        )
+        return Response(InquiryDetailSerializer(instance).data, status=status.HTTP_200_OK)
+
+    @action(detail=True, methods=['post'], url_path='unarchive')
+    def unarchive(self, request, pk=None):
+        instance = self.get_object()
+        if instance.is_deleted:
+            return Response(
+                {'detail': 'Restore this inquiry from trash before unarchiving it.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        if instance.status == 'Archived':
+            instance.status = 'In Review'
+        instance.archived_at = None
+        instance.save(update_fields=['status', 'archived_at', 'updated_at'])
+        invalidate_cache(CACHE_KEY_ADMIN_STATS)
+        AuditLog.objects.create(
+            action="Inquiry Unarchived",
+            details=f"Inquiry #{instance.id} unarchived (status: {instance.status}).",
+            user=request.user.username,
+            ip_address=_get_request_ip(request)
+        )
+        return Response(InquiryDetailSerializer(instance).data, status=status.HTTP_200_OK)
+
+    @action(detail=False, methods=['get'], url_path='email-status')
+    def email_status(self, request):
+        return Response(get_email_integration_status(), status=status.HTTP_200_OK)
+
+    @action(detail=True, methods=['post'], url_path='reply')
+    def reply(self, request, pk=None):
+        instance = self.get_object()
+        if instance.is_deleted:
+            return Response(
+                {'detail': 'Restore this inquiry from trash before replying.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        email_status = get_email_integration_status()
+        if not email_status['configured']:
+            return Response(
+                {
+                    'detail': email_status['reason'],
+                    'configured': False,
+                    'provider': None,
+                },
+                status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
+
+        serializer = InquiryReplyInputSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        subject = serializer.validated_data['subject']
+        body = serializer.validated_data['body']
+
+        sent_ok, provider, error_msg = send_inquiry_reply(instance, subject, body)
+        reply_record = InquiryReply.objects.create(
+            id=f"rep-{uuid.uuid4().hex[:8]}",
+            inquiry=instance,
+            recipient_email=instance.email,
+            subject=subject,
+            body=body,
+            sent_by=request.user.username,
+            provider=provider,
+            status='sent' if sent_ok else 'failed',
+            error_message=error_msg[:500] if error_msg else '',
+        )
+        # Mirror into unified inbox-independent CRM outbound email history
+        CRMEmailLog.objects.create(
+            id=f"eml-{uuid.uuid4().hex[:8]}",
+            inquiry=instance,
+            recipient_email=instance.email,
+            recipient_name=instance.name or '',
+            sender_email=email_status.get('sender', ''),
+            sent_by_user=request.user,
+            sent_by_username=request.user.username,
+            subject=subject,
+            body_text=body,
+            provider=provider or 'none',
+            delivery_status=('queued' if provider in ('resend', 'brevo') else 'accepted') if sent_ok else 'failed',
+            status_evidence=(
+                f"Accepted by {provider}; downstream inbox delivery/bounce requires provider webhooks."
+                if sent_ok
+                else (error_msg[:255] or 'Provider failed to accept message.')
+            ),
+            error_message=error_msg[:500] if error_msg else '',
+        )
+
+        AuditLog.objects.create(
+            action="Inquiry Reply Sent" if sent_ok else "Inquiry Reply Failed",
+            details=f"Reply #{reply_record.id} for inquiry #{instance.id} via {provider} ({reply_record.status}).",
+            user=request.user.username,
+            ip_address=_get_request_ip(request)
+        )
+
+        if not sent_ok:
+            return Response(
+                {
+                    'detail': error_msg or 'Email delivery failed.',
+                    'reply': InquiryReplySerializer(reply_record).data,
+                },
+                status=status.HTTP_502_BAD_GATEWAY,
+            )
+
+        if instance.status == 'New':
+            instance.status = 'Contacted'
+            instance.is_read = True
+            instance.read_at = instance.read_at or timezone.now()
+            instance.save(update_fields=['status', 'is_read', 'read_at', 'updated_at'])
+            invalidate_cache(CACHE_KEY_ADMIN_STATS)
+
+        return Response(
+            {
+                'detail': 'Reply delivered successfully.',
+                'reply': InquiryReplySerializer(reply_record).data,
+                'inquiry': InquiryDetailSerializer(instance).data,
+            },
+            status=status.HTTP_201_CREATED,
+        )
+
+    @action(detail=True, methods=['post'], url_path='convert-to-lead')
+    def convert_to_lead(self, request, pk=None):
+        """
+        Convert an Inquiry into a CRMLead with DB-enforced duplicate prevention.
+        Original Inquiry content and history remain completely intact.
+        """
+        try:
+            with transaction.atomic():
+                inquiry = (
+                    Inquiry.objects.select_for_update()
+                    .select_related('crm_lead')
+                    .filter(pk=pk)
+                    .first()
+                )
+                if inquiry is None:
+                    return Response({'detail': 'Inquiry not found.'}, status=status.HTTP_404_NOT_FOUND)
+                if inquiry.is_deleted:
+                    return Response(
+                        {'detail': 'Restore this inquiry from trash before converting to a lead.'},
+                        status=status.HTTP_400_BAD_REQUEST,
+                    )
+
+                existing_lead = CRMLead.objects.filter(source_inquiry=inquiry).first()
+                if existing_lead is not None:
+                    return Response(
+                        {
+                            'created': False,
+                            'duplicate': True,
+                            'detail': 'This inquiry has already been converted to a CRM lead.',
+                            'lead': CRMLeadSerializer(existing_lead).data,
+                            'inquiry': InquiryDetailSerializer(inquiry).data,
+                        },
+                        status=status.HTTP_200_OK,
+                    )
+
+                lead = CRMLead.objects.create(
+                    id=f"lead-{uuid.uuid4().hex[:8]}",
+                    source_inquiry=inquiry,
+                    name=inquiry.name,
+                    email=inquiry.email,
+                    phone=inquiry.phone,
+                    company=inquiry.company,
+                    country=inquiry.country,
+                    service=inquiry.service,
+                    budget=inquiry.budget,
+                    project_brief=inquiry.project_brief,
+                    source=inquiry.source,
+                    stage='New',
+                    priority=inquiry.priority,
+                    owner=request.user,
+                    notes=inquiry.notes,
+                    converted_by=request.user.username,
+                    converted_at=timezone.now(),
+                )
+                from .crm_views import record_lead_activity
+                record_lead_activity(
+                    lead=lead,
+                    action='Converted from Inquiry',
+                    summary=f"Converted from website inquiry #{inquiry.id} ({inquiry.source}). Original inquiry preserved.",
+                    actor=request.user.username,
+                    field_name='source_inquiry',
+                    old_value='',
+                    new_value=inquiry.id,
+                )
+        except IntegrityError:
+            existing_lead = CRMLead.objects.filter(source_inquiry_id=pk).first()
+            inquiry = Inquiry.objects.get(pk=pk)
+            return Response(
+                {
+                    'created': False,
+                    'duplicate': True,
+                    'detail': 'This inquiry has already been converted to a CRM lead.',
+                    'lead': CRMLeadSerializer(existing_lead).data if existing_lead else None,
+                    'inquiry': InquiryDetailSerializer(inquiry).data,
+                },
+                status=status.HTTP_200_OK,
+            )
+
+        AuditLog.objects.create(
+            action="Inquiry Converted to Lead",
+            details=f"Inquiry #{inquiry.id} converted to CRM Lead #{lead.id}. Original inquiry preserved.",
+            user=request.user.username,
+            ip_address=_get_request_ip(request),
+        )
+        return Response(
+            {
+                'created': True,
+                'duplicate': False,
+                'detail': 'Inquiry converted to CRM lead.',
+                'lead': CRMLeadSerializer(lead).data,
+                'inquiry': InquiryDetailSerializer(inquiry).data,
+            },
+            status=status.HTTP_201_CREATED,
+        )
+
+    @action(detail=False, methods=['get'], url_path='export-csv')
+    def export_csv(self, request):
+        """Authenticated CSV export with spreadsheet formula injection neutralization."""
+        queryset = Inquiry.objects.select_related('crm_lead').filter(is_deleted=False).order_by('-created_at')
+        buf = io.StringIO()
+        writer = csv.writer(buf)
+        writer.writerow([
+            'ID', 'Received Date', 'Name', 'Email', 'Phone', 'Company', 'Country',
+            'Service', 'Budget', 'Timeline', 'Status', 'Read', 'Priority',
+            'Source', 'Converted Lead ID', 'Project Brief', 'Notes'
+        ])
+        for inq in queryset:
+            lead_id = ''
+            try:
+                lead_id = inq.crm_lead.id
+            except CRMLead.DoesNotExist:
+                pass
+            writer.writerow([
+                _csv_safe(inq.id),
+                _csv_safe(inq.created_at.isoformat() if inq.created_at else ''),
+                _csv_safe(inq.name),
+                _csv_safe(inq.email),
+                _csv_safe(inq.phone),
+                _csv_safe(inq.company),
+                _csv_safe(inq.country),
+                _csv_safe(inq.service),
+                _csv_safe(inq.budget),
+                _csv_safe(inq.timeline),
+                _csv_safe(inq.status),
+                'Yes' if inq.is_read else 'No',
+                _csv_safe(inq.priority),
+                _csv_safe(inq.source),
+                _csv_safe(lead_id),
+                _csv_safe(inq.project_brief),
+                _csv_safe(inq.notes),
+            ])
+
+        AuditLog.objects.create(
+            action="Inquiries CSV Exported",
+            details=f"Exported {queryset.count()} inquiries to CSV.",
+            user=request.user.username,
+            ip_address=_get_request_ip(request),
+        )
+        response = HttpResponse(buf.getvalue(), content_type='text/csv; charset=utf-8')
+        response['Content-Disposition'] = 'attachment; filename="BrixelLabs_Inquiries.csv"'
+        return response
 
 
 class ServiceViewSet(viewsets.ModelViewSet):
@@ -308,11 +927,12 @@ class AdminDashboardStatsView(APIView):
 
     def get(self, request):
         def compute_stats():
-            total_inquiries = Inquiry.objects.count()
-            new_inquiries = Inquiry.objects.filter(status='New').count()
-            in_review = Inquiry.objects.filter(status='In Review').count()
-            closed_won = Inquiry.objects.filter(status='Closed / Won').count()
-            urgent_inquiries = Inquiry.objects.filter(priority='Urgent').count()
+            active_inquiries = Inquiry.objects.filter(is_deleted=False)
+            total_inquiries = active_inquiries.count()
+            new_inquiries = active_inquiries.filter(status='New').count()
+            in_review = active_inquiries.filter(status='In Review').count()
+            closed_won = active_inquiries.filter(status='Closed / Won').count()
+            urgent_inquiries = active_inquiries.filter(priority='Urgent').count()
             
             conversion_rate = round((closed_won / total_inquiries * 100), 1) if total_inquiries > 0 else 0.0
 
@@ -320,7 +940,7 @@ class AdminDashboardStatsView(APIView):
             portfolio_count = PortfolioItem.objects.count()
             team_count = TeamMember.objects.filter(status='Active').count()
 
-            recent_inquiries = InquirySerializer(Inquiry.objects.all()[:5], many=True).data
+            recent_inquiries = InquirySerializer(active_inquiries[:5], many=True).data
             recent_audit_logs = AuditLogSerializer(AuditLog.objects.all()[:6], many=True).data
 
             return {

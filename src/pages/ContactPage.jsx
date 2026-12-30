@@ -20,7 +20,6 @@ import {
   faWhatsapp 
 } from '@fortawesome/free-brands-svg-icons';
 import { motion } from 'framer-motion';
-import { adminStorage } from '../utils/adminStorage';
 import { apiClient } from '../api/client';
 import { trackFormSubmission } from '../utils/analytics';
 import { getStoredUTMParams } from '../utils/utm';
@@ -36,7 +35,9 @@ export const ContactPage = ({ navigate }) => {
     email: '',
     phone: '',
     company: '',
-    service: 'General AI & Engineering',
+    country: '',
+    budget: '',
+    service: 'Computer Vision & Camera AI',
     projectBrief: '',
     honeypot: '' // Spam trap for automated scrapers
   });
@@ -59,10 +60,17 @@ export const ContactPage = ({ navigate }) => {
     const cleanEmail = sanitizeEmail(formData.email);
     const cleanPhone = sanitizePhone(formData.phone || '');
     const cleanCompany = sanitizeInput(formData.company || '');
+    const cleanCountry = sanitizeInput(formData.country || '');
+    const cleanBudget = sanitizeInput(formData.budget || '');
     const cleanBrief = sanitizeInput(formData.projectBrief);
 
     if (!cleanName || !cleanEmail || !cleanBrief) {
       setSubmitError('Please fill in all required fields.');
+      return;
+    }
+
+    if (cleanName.length < 2) {
+      setSubmitError('Please enter your full name (at least 2 characters).');
       return;
     }
 
@@ -80,38 +88,40 @@ export const ContactPage = ({ navigate }) => {
 
     try {
       const utm = getStoredUTMParams();
+      const sourceLabel = utm?.utm_source
+        ? `Contact Page Form (${utm.utm_source})`
+        : 'Contact Page Form';
 
-      // 1. Save inquiry to Admin Local CRM with UTM tracking
-      adminStorage.addInquiry({
+      // Submit directly once to Django REST backend (eliminates duplicate POST & fake local leads)
+      const res = await apiClient.createInquiry({
         name: cleanName,
         email: cleanEmail,
         phone: cleanPhone,
         company: cleanCompany,
-        service: formData.service || 'General Engineering Inquiry',
-        budget: 'Custom Scope',
-        timeline: '2-4 Weeks',
-        message: cleanBrief,
-        source: 'Contact Page Form',
-        ...utm
+        country: cleanCountry,
+        budget: cleanBudget || 'Undisclosed',
+        service: formData.service || 'General AI & Engineering',
+        project_brief: cleanBrief,
+        source: sourceLabel,
+        turnstile_token: turnstileToken,
+        _hp_check: formData.honeypot || '',
       });
 
-      // 2. Sync with backend API
-      apiClient.createInquiry({
-        name: cleanName,
-        email: cleanEmail,
-        phone: cleanPhone,
-        company: cleanCompany,
-        service: formData.service || 'General AI & Engineering',
-        message: cleanBrief,
-        source: 'Contact Page Form',
-        turnstile_token: turnstileToken,
-        ...utm
-      }).catch(err => console.warn('Backend API inquiry sync:', err));
+      if (!res.ok) {
+        if (res.status === 429) {
+          setSubmitError('Too many submissions in a short period. Please wait a moment and try again.');
+        } else if (typeof res.error === 'string' && res.error) {
+          setSubmitError(res.error);
+        } else {
+          setSubmitError('Could not submit your message. Please review your details and try again.');
+        }
+        return;
+      }
 
-      // 3. Track conversion in Google Analytics
+      // Track conversion in Google Analytics only after server persistence succeeded
       trackFormSubmission('Contact Page Form', formData.service || 'General AI & Engineering');
 
-      // 4. Redirect to dedicated Thank You page
+      // Redirect to dedicated Thank You page
       if (navigate) {
         navigate('/thank-you');
       } else {
@@ -247,6 +257,39 @@ export const ContactPage = ({ navigate }) => {
                   onChange={(e) => setFormData({ ...formData, company: e.target.value })}
                   className="w-full px-4 py-3 rounded-xl bg-slate-900/70 border border-slate-700/60 text-white placeholder-slate-500 text-sm focus:outline-none focus:border-cyan-400 focus:ring-1 focus:ring-cyan-400/20 transition-all"
                 />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs font-medium text-slate-300 mb-1.5">
+                  Country <span className="text-slate-500 font-normal">(Optional)</span>
+                </label>
+                <input
+                  type="text"
+                  placeholder="e.g. United States, UK, Pakistan"
+                  value={formData.country}
+                  onChange={(e) => setFormData({ ...formData, country: e.target.value })}
+                  className="w-full px-4 py-3 rounded-xl bg-slate-900/70 border border-slate-700/60 text-white placeholder-slate-500 text-sm focus:outline-none focus:border-cyan-400 focus:ring-1 focus:ring-cyan-400/20 transition-all"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-slate-300 mb-1.5">
+                  Estimated Budget <span className="text-slate-500 font-normal">(Optional)</span>
+                </label>
+                <select
+                  value={formData.budget}
+                  onChange={(e) => setFormData({ ...formData, budget: e.target.value })}
+                  className="w-full px-4 py-3 rounded-xl bg-slate-900/70 border border-slate-700/60 text-white text-sm focus:outline-none focus:border-cyan-400 focus:ring-1 focus:ring-cyan-400/20 transition-all"
+                >
+                  <option value="">Select budget range (Optional)</option>
+                  <option value="$500 - $1,000">$500 - $1,000</option>
+                  <option value="$1,000 - $2,500">$1,000 - $2,500</option>
+                  <option value="$2,500 - $5,000">$2,500 - $5,000</option>
+                  <option value="$5,000 - $15,000">$5,000 - $15,000</option>
+                  <option value="$15,000+">$15,000+</option>
+                </select>
               </div>
             </div>
 

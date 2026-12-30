@@ -15,13 +15,31 @@ class IsAdminOrReadOnly(permissions.BasePermission):
 class InquiryPermission(permissions.BasePermission):
     """
     Allow public visitors to submit an inquiry (POST).
-    STRICTLY require authenticated Staff/Superuser credentials to list, view details, edit, or delete leads.
+    Enforce CRM RBAC on reading and managing inquiries:
+    - Read (GET/HEAD/OPTIONS): admin, sales, viewer (legacy staff defaults to admin).
+    - Triage/Write (PATCH/PUT/actions): admin, sales.
+    - Delete/Restore: admin only.
+    Delivery role, non-staff users, and anonymous callers are denied on protected methods.
     """
     def has_permission(self, request, view):
-        if request.method == 'POST':
+        action = getattr(view, 'action', None)
+        if request.method == 'POST' and action == 'create':
             return True
-        # Reading or managing client leads requires staff authorization
-        return bool(request.user and request.user.is_authenticated and request.user.is_staff)
+        if request.method == 'POST' and action is None:
+            return True
+
+        from .crm_permissions import resolve_crm_role, user_can_access_section
+        role = resolve_crm_role(request.user)
+        if role is None:
+            return False
+
+        if action in ('destroy', 'restore') or request.method == 'DELETE':
+            return role == 'admin'
+
+        if request.method in permissions.SAFE_METHODS:
+            return user_can_access_section(request.user, 'leads', write=False)
+
+        return user_can_access_section(request.user, 'leads', write=True)
 
 
 class IsStrictStaffUser(permissions.BasePermission):

@@ -23,13 +23,21 @@ class Inquiry(models.Model):
     email = models.EmailField(db_index=True)
     phone = models.CharField(max_length=64, blank=True, default='')
     company = models.CharField(max_length=255, blank=True, default='')
+    country = models.CharField(max_length=128, blank=True, default='')
     service = models.CharField(max_length=255, default='General AI Strategy')
     budget = models.CharField(max_length=128, blank=True, default='Undisclosed')
+    timeline = models.CharField(max_length=128, blank=True, default='')
     project_brief = models.TextField(blank=True, default='')
     status = models.CharField(max_length=32, choices=STATUS_CHOICES, default='New', db_index=True)
     priority = models.CharField(max_length=32, choices=PRIORITY_CHOICES, default='Medium', db_index=True)
     source = models.CharField(max_length=128, default='Consultation Modal')
     notes = models.TextField(blank=True, default='')
+    is_read = models.BooleanField(default=False, db_index=True)
+    read_at = models.DateTimeField(null=True, blank=True)
+    archived_at = models.DateTimeField(null=True, blank=True)
+    is_deleted = models.BooleanField(default=False, db_index=True)
+    deleted_at = models.DateTimeField(null=True, blank=True)
+    deleted_by = models.CharField(max_length=128, blank=True, default='')
     created_at = models.DateTimeField(auto_now_add=True, db_index=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -42,6 +50,8 @@ class Inquiry(models.Model):
             Index(fields=['email', 'created_at']),
             Index(fields=['priority', 'created_at']),
             Index(fields=['created_at']),
+            Index(fields=['is_deleted', 'is_read', 'created_at']),
+            Index(fields=['is_deleted', 'status', 'created_at']),
         ]
         constraints = [
             CheckConstraint(
@@ -52,6 +62,680 @@ class Inquiry(models.Model):
 
     def __str__(self):
         return f"{self.name} - {self.company or self.email} ({self.status})"
+
+
+class InquiryReply(models.Model):
+    """
+    Immutable log of outbound replies sent for an Inquiry through configured email integration.
+    """
+    STATUS_CHOICES = [
+        ('sent', 'Sent'),
+        ('failed', 'Failed'),
+    ]
+
+    id = models.CharField(max_length=64, primary_key=True, editable=False)
+    inquiry = models.ForeignKey(Inquiry, on_delete=models.PROTECT, related_name='replies')
+    recipient_email = models.EmailField()
+    subject = models.CharField(max_length=255)
+    body = models.TextField()
+    sent_by = models.CharField(max_length=128, default='Admin')
+    provider = models.CharField(max_length=32, default='none')
+    status = models.CharField(max_length=16, choices=STATUS_CHOICES, default='sent', db_index=True)
+    error_message = models.TextField(blank=True, default='')
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        ordering = ['-created_at']
+        verbose_name = 'Inquiry Reply'
+        verbose_name_plural = 'Inquiry Replies'
+        indexes = [
+            Index(fields=['inquiry', 'created_at']),
+            Index(fields=['status', 'created_at']),
+        ]
+
+    def __str__(self):
+        return f"Reply to {self.recipient_email} ({self.status})"
+
+
+class CRMLead(models.Model):
+    """
+    CRM Lead created from a website Inquiry (or directly later) with DB-level
+    duplicate prevention via OneToOneField to Inquiry. Original inquiry content
+    and history stay intact and separate from lead qualification updates.
+    """
+    STAGE_CHOICES = [
+        ('New', 'New'),
+        ('Contacted', 'Contacted'),
+        ('Interested', 'Interested'),
+        ('Qualified', 'Qualified'),
+        ('Proposal Sent', 'Proposal Sent'),
+        ('Won', 'Won'),
+        ('Lost', 'Lost'),
+    ]
+
+    PRIORITY_CHOICES = Inquiry.PRIORITY_CHOICES
+
+    id = models.CharField(max_length=64, primary_key=True, editable=False)
+    source_inquiry = models.OneToOneField(
+        Inquiry,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name='crm_lead',
+    )
+    name = models.CharField(max_length=255, db_index=True)
+    email = models.EmailField(db_index=True)
+    phone = models.CharField(max_length=64, blank=True, default='')
+    company = models.CharField(max_length=255, blank=True, default='')
+    country = models.CharField(max_length=128, blank=True, default='')
+    service = models.CharField(max_length=255, blank=True, default='')
+    budget = models.CharField(max_length=128, blank=True, default='Undisclosed')
+    estimated_budget = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
+    project_brief = models.TextField(blank=True, default='')
+    source = models.CharField(max_length=128, blank=True, default='Website Inquiry')
+    stage = models.CharField(max_length=32, choices=STAGE_CHOICES, default='New', db_index=True)
+    priority = models.CharField(max_length=32, choices=PRIORITY_CHOICES, default='Medium', db_index=True)
+    owner = models.ForeignKey(
+        'auth.User',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='owned_crm_leads',
+    )
+    next_follow_up_date = models.DateField(null=True, blank=True, db_index=True)
+    lost_reason = models.CharField(max_length=255, blank=True, default='')
+    # Lightweight future-ready references without prematurely creating Deal/Proposal tables
+    linked_deal_ref = models.CharField(max_length=64, blank=True, default='')
+    linked_proposal_ref = models.CharField(max_length=64, blank=True, default='')
+    notes = models.TextField(blank=True, default='')
+    converted_by = models.CharField(max_length=128, blank=True, default='')
+    converted_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-created_at']
+        verbose_name = 'CRM Lead'
+        verbose_name_plural = 'CRM Leads'
+        indexes = [
+            Index(fields=['stage', 'created_at']),
+            Index(fields=['email', 'created_at']),
+            Index(fields=['created_at']),
+            Index(fields=['next_follow_up_date', 'stage']),
+        ]
+        constraints = [
+            CheckConstraint(
+                check=Q(email__contains='@'),
+                name='valid_crm_lead_email_format'
+            ),
+            CheckConstraint(
+                check=Q(estimated_budget__gte=0) | Q(estimated_budget__isnull=True),
+                name='non_negative_lead_budget'
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.name} ({self.stage})"
+
+
+class CRMLeadActivity(models.Model):
+    """
+    Append-only activity history ledger for each CRM lead (creation, conversion,
+    stage changes, owner assignments, follow-up updates, and link updates).
+    """
+    id = models.CharField(max_length=64, primary_key=True, editable=False)
+    lead = models.ForeignKey(CRMLead, on_delete=models.CASCADE, related_name='activities')
+    action = models.CharField(max_length=64, db_index=True)
+    field_name = models.CharField(max_length=64, blank=True, default='')
+    old_value = models.TextField(blank=True, default='')
+    new_value = models.TextField(blank=True, default='')
+    summary = models.TextField()
+    actor = models.CharField(max_length=128, default='System')
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        ordering = ['-created_at']
+        verbose_name = 'CRM Lead Activity'
+        verbose_name_plural = 'CRM Lead Activities'
+        indexes = [
+            Index(fields=['lead', 'created_at']),
+        ]
+
+    def __str__(self):
+        return f"[{self.lead_id}] {self.action} by {self.actor}"
+
+
+class CRMClient(models.Model):
+    """
+    CRM Client account created from a Won CRMLead or manually by authorized staff.
+    Preserves lead-to-client conversion history via OneToOneField to CRMLead.
+    """
+    STATUS_CHOICES = [
+        ('Active', 'Active'),
+        ('Onboarding', 'Onboarding'),
+        ('Paused', 'Paused'),
+        ('Inactive', 'Inactive'),
+    ]
+
+    id = models.CharField(max_length=64, primary_key=True, editable=False)
+    source_lead = models.OneToOneField(
+        CRMLead,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name='converted_client',
+    )
+    company_name = models.CharField(max_length=255, blank=True, default='', db_index=True)
+    contact_name = models.CharField(max_length=255, db_index=True)
+    email = models.EmailField(db_index=True)
+    phone = models.CharField(max_length=64, blank=True, default='')
+    country = models.CharField(max_length=128, blank=True, default='')
+    website = models.CharField(max_length=255, blank=True, default='')
+    services = models.JSONField(default=list, blank=True, help_text="List of service strings")
+    status = models.CharField(max_length=32, choices=STATUS_CHOICES, default='Active', db_index=True)
+    owner = models.ForeignKey(
+        'auth.User',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='owned_crm_clients',
+    )
+    converted_by = models.CharField(max_length=128, blank=True, default='')
+    converted_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-created_at']
+        verbose_name = 'CRM Client'
+        verbose_name_plural = 'CRM Clients'
+        indexes = [
+            Index(fields=['status', 'created_at']),
+            Index(fields=['email', 'created_at']),
+            Index(fields=['company_name', 'created_at']),
+        ]
+        constraints = [
+            CheckConstraint(
+                check=Q(email__contains='@'),
+                name='valid_crm_client_email_format',
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.company_name or self.contact_name} ({self.status})"
+
+
+class CRMPrivateNote(models.Model):
+    """
+    Strictly internal private notes attached to exactly one CRMLead or CRMClient.
+    Never serialized onto public endpoints, client emails, CSV exports, or unauthorized roles.
+    """
+    id = models.CharField(max_length=64, primary_key=True, editable=False)
+    lead = models.ForeignKey(
+        CRMLead,
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name='private_notes',
+    )
+    client = models.ForeignKey(
+        CRMClient,
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name='private_notes',
+    )
+    body = models.TextField()
+    author = models.ForeignKey(
+        'auth.User',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='authored_private_notes',
+    )
+    author_username = models.CharField(max_length=128, default='Unknown')
+    last_edited_by = models.CharField(max_length=128, blank=True, default='')
+    edit_history = models.JSONField(default=list, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-created_at']
+        verbose_name = 'CRM Private Note'
+        verbose_name_plural = 'CRM Private Notes'
+        indexes = [
+            Index(fields=['lead', 'created_at']),
+            Index(fields=['client', 'created_at']),
+        ]
+        constraints = [
+            CheckConstraint(
+                check=(
+                    (Q(lead__isnull=False) & Q(client__isnull=True))
+                    | (Q(lead__isnull=True) & Q(client__isnull=False))
+                ),
+                name='private_note_single_target',
+            ),
+        ]
+
+    def __str__(self):
+        target = f"lead:{self.lead_id}" if self.lead_id else f"client:{self.client_id}"
+        return f"PrivateNote [{target}] by {self.author_username}"
+
+
+class CRMDeal(models.Model):
+    """
+    CRM Deal opportunity linked to an existing CRMLead and/or CRMClient.
+    Zero payment processing in this phase — tracks scope, value estimation, currency, and close stage.
+    """
+    CURRENCY_CHOICES = [
+        ('USD', 'USD'),
+        ('EUR', 'EUR'),
+        ('GBP', 'GBP'),
+        ('PKR', 'PKR'),
+        ('CAD', 'CAD'),
+        ('AUD', 'AUD'),
+        ('AED', 'AED'),
+    ]
+
+    STAGE_CHOICES = [
+        ('Discovery', 'Discovery'),
+        ('Qualified', 'Qualified'),
+        ('Proposal', 'Proposal'),
+        ('Negotiation', 'Negotiation'),
+        ('Won', 'Won'),
+        ('Lost', 'Lost'),
+    ]
+
+    id = models.CharField(max_length=64, primary_key=True, editable=False)
+    lead = models.ForeignKey(
+        CRMLead,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name='deals',
+    )
+    client = models.ForeignKey(
+        CRMClient,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name='deals',
+    )
+    title = models.CharField(max_length=255, db_index=True)
+    service = models.CharField(max_length=255, blank=True, default='')
+    scope = models.TextField(blank=True, default='')
+    estimated_value = models.DecimalField(max_digits=12, decimal_places=2)
+    currency = models.CharField(max_length=3, choices=CURRENCY_CHOICES, default='USD')
+    stage = models.CharField(max_length=32, choices=STAGE_CHOICES, default='Discovery', db_index=True)
+    owner = models.ForeignKey(
+        'auth.User',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='owned_crm_deals',
+    )
+    expected_close_date = models.DateField(null=True, blank=True, db_index=True)
+    closed_at = models.DateTimeField(null=True, blank=True)
+    lost_reason = models.CharField(max_length=255, blank=True, default='')
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-created_at']
+        verbose_name = 'CRM Deal'
+        verbose_name_plural = 'CRM Deals'
+        indexes = [
+            Index(fields=['stage', 'created_at']),
+            Index(fields=['currency', 'stage']),
+            Index(fields=['expected_close_date', 'stage']),
+        ]
+        constraints = [
+            CheckConstraint(
+                check=Q(lead__isnull=False) | Q(client__isnull=False),
+                name='deal_requires_lead_or_client',
+            ),
+            CheckConstraint(
+                check=Q(estimated_value__gte=0),
+                name='non_negative_deal_value',
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.title} ({self.currency} {self.estimated_value} - {self.stage})"
+
+
+class CRMDealActivity(models.Model):
+    """Append-only activity history ledger for Deals and their Proposals."""
+    id = models.CharField(max_length=64, primary_key=True, editable=False)
+    deal = models.ForeignKey(CRMDeal, on_delete=models.CASCADE, related_name='activities')
+    action = models.CharField(max_length=64, db_index=True)
+    summary = models.TextField()
+    actor = models.CharField(max_length=128, default='System')
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        ordering = ['-created_at']
+        verbose_name = 'CRM Deal Activity'
+        verbose_name_plural = 'CRM Deal Activities'
+        indexes = [
+            Index(fields=['deal', 'created_at']),
+        ]
+
+    def __str__(self):
+        return f"[{self.deal_id}] {self.action} by {self.actor}"
+
+
+class CRMProposal(models.Model):
+    """
+    Proposal linked to a CRMDeal. Tracks Draft -> Sent -> Pending Response -> Accepted/Rejected.
+    Never marked Sent unless email dispatch actually succeeds.
+    """
+    STATUS_CHOICES = [
+        ('Draft', 'Draft'),
+        ('Sent', 'Sent'),
+        ('Pending Response', 'Pending Response'),
+        ('Accepted', 'Accepted'),
+        ('Rejected', 'Rejected'),
+    ]
+
+    id = models.CharField(max_length=64, primary_key=True, editable=False)
+    deal = models.ForeignKey(CRMDeal, on_delete=models.PROTECT, related_name='proposals')
+    title = models.CharField(max_length=255)
+    status = models.CharField(max_length=32, choices=STATUS_CHOICES, default='Draft', db_index=True)
+    current_version = models.PositiveIntegerField(default=1)
+    recipient_name = models.CharField(max_length=255, blank=True, default='')
+    recipient_email = models.EmailField(blank=True, default='')
+    valid_until = models.DateField(null=True, blank=True)
+    currency = models.CharField(max_length=3, choices=CRMDeal.CURRENCY_CHOICES, default='USD')
+    total_value = models.DecimalField(max_digits=12, decimal_places=2)
+    summary = models.TextField(blank=True, default='')
+    scope_items = models.JSONField(default=list, blank=True)
+    terms_note = models.TextField(blank=True, default='')
+    sent_at = models.DateTimeField(null=True, blank=True)
+    sent_by = models.CharField(max_length=128, blank=True, default='')
+    pending_at = models.DateTimeField(null=True, blank=True)
+    responded_at = models.DateTimeField(null=True, blank=True)
+    response_note = models.TextField(blank=True, default='')
+    decision_by = models.CharField(max_length=128, blank=True, default='')
+    last_send_error = models.TextField(blank=True, default='')
+    created_by = models.CharField(max_length=128, default='System')
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-created_at']
+        verbose_name = 'CRM Proposal'
+        verbose_name_plural = 'CRM Proposals'
+        indexes = [
+            Index(fields=['status', 'created_at']),
+            Index(fields=['deal', 'created_at']),
+        ]
+        constraints = [
+            CheckConstraint(
+                check=Q(total_value__gte=0),
+                name='non_negative_proposal_value',
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.title} v{self.current_version} ({self.status})"
+
+
+class CRMProposalVersion(models.Model):
+    """
+    Immutable snapshot of a proposal at creation, edit, or send time so edits
+    never silently overwrite what was previously sent.
+    """
+    id = models.CharField(max_length=64, primary_key=True, editable=False)
+    proposal = models.ForeignKey(CRMProposal, on_delete=models.CASCADE, related_name='versions')
+    version_number = models.PositiveIntegerField()
+    status_at_snapshot = models.CharField(max_length=32, default='Draft')
+    title = models.CharField(max_length=255)
+    summary = models.TextField(blank=True, default='')
+    scope_items = models.JSONField(default=list, blank=True)
+    terms_note = models.TextField(blank=True, default='')
+    currency = models.CharField(max_length=3, default='USD')
+    total_value = models.DecimalField(max_digits=12, decimal_places=2)
+    valid_until = models.DateField(null=True, blank=True)
+    change_note = models.CharField(max_length=255, blank=True, default='')
+    is_sent_snapshot = models.BooleanField(default=False)
+    created_by = models.CharField(max_length=128, default='System')
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        ordering = ['-version_number']
+        verbose_name = 'CRM Proposal Version'
+        verbose_name_plural = 'CRM Proposal Versions'
+        constraints = [
+            models.UniqueConstraint(
+                fields=['proposal', 'version_number'],
+                name='unique_proposal_version_number',
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.proposal_id} v{self.version_number} ({self.status_at_snapshot})"
+
+
+class CRMEmailTemplate(models.Model):
+    """
+    Reusable outbound email template using strictly allowlisted {{ variable }} placeholders.
+    Never executes Django template syntax, eval, or attribute traversal.
+    """
+    CATEGORY_CHOICES = [
+        ('General', 'General'),
+        ('Inquiry', 'Inquiry'),
+        ('Lead', 'Lead'),
+        ('Client', 'Client'),
+        ('Proposal', 'Proposal'),
+        ('Follow-Up', 'Follow-Up'),
+    ]
+
+    id = models.CharField(max_length=64, primary_key=True, editable=False)
+    name = models.CharField(max_length=128, unique=True)
+    slug = models.SlugField(max_length=64, unique=True)
+    category = models.CharField(max_length=32, choices=CATEGORY_CHOICES, default='General', db_index=True)
+    subject_template = models.CharField(max_length=255)
+    body_template = models.TextField()
+    allowed_variables = models.JSONField(default=list, blank=True)
+    is_active = models.BooleanField(default=True, db_index=True)
+    created_by = models.CharField(max_length=128, default='System')
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['category', 'name']
+        verbose_name = 'CRM Email Template'
+        verbose_name_plural = 'CRM Email Templates'
+
+    def __str__(self):
+        return f"{self.name} ({self.category})"
+
+
+class CRMEmailLog(models.Model):
+    """
+    Inbox-independent outbound email ledger linked to an Inquiry, Lead, Client, or Proposal.
+    Distinguishes accepted/queued vs provider-verified delivered/bounced vs failed honestly.
+    Never stores credentials or private internal notes.
+    """
+    DELIVERY_STATUS_CHOICES = [
+        ('queued', 'Queued'),
+        ('accepted', 'Accepted by Provider'),
+        ('delivered', 'Delivered'),
+        ('bounced', 'Bounced'),
+        ('failed', 'Failed'),
+        ('not_configured', 'Not Configured'),
+    ]
+
+    id = models.CharField(max_length=64, primary_key=True, editable=False)
+    inquiry = models.ForeignKey(Inquiry, on_delete=models.SET_NULL, null=True, blank=True, related_name='crm_emails')
+    lead = models.ForeignKey(CRMLead, on_delete=models.SET_NULL, null=True, blank=True, related_name='crm_emails')
+    client = models.ForeignKey(CRMClient, on_delete=models.SET_NULL, null=True, blank=True, related_name='crm_emails')
+    proposal = models.ForeignKey(CRMProposal, on_delete=models.SET_NULL, null=True, blank=True, related_name='crm_emails')
+    template = models.ForeignKey(CRMEmailTemplate, on_delete=models.SET_NULL, null=True, blank=True, related_name='sent_emails')
+    recipient_email = models.EmailField(db_index=True)
+    recipient_name = models.CharField(max_length=255, blank=True, default='')
+    sender_email = models.CharField(max_length=255, blank=True, default='')
+    sent_by_user = models.ForeignKey('auth.User', on_delete=models.SET_NULL, null=True, blank=True, related_name='sent_crm_emails')
+    sent_by_username = models.CharField(max_length=128, default='System')
+    subject = models.CharField(max_length=255)
+    body_text = models.TextField()
+    provider = models.CharField(max_length=32, default='none', db_index=True)
+    provider_message_id = models.CharField(max_length=255, blank=True, default='')
+    delivery_status = models.CharField(max_length=24, choices=DELIVERY_STATUS_CHOICES, default='accepted', db_index=True)
+    status_evidence = models.CharField(max_length=255, blank=True, default='')
+    error_message = models.TextField(blank=True, default='')
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        ordering = ['-created_at']
+        verbose_name = 'CRM Email Log'
+        verbose_name_plural = 'CRM Email Logs'
+        indexes = [
+            Index(fields=['delivery_status', 'created_at']),
+            Index(fields=['recipient_email', 'created_at']),
+        ]
+        constraints = [
+            CheckConstraint(
+                check=(
+                    Q(inquiry__isnull=False)
+                    | Q(lead__isnull=False)
+                    | Q(client__isnull=False)
+                    | Q(proposal__isnull=False)
+                ),
+                name='email_log_requires_target',
+            ),
+        ]
+
+    def __str__(self):
+        return f"[{self.delivery_status}] {self.subject} -> {self.recipient_email}"
+
+
+class CRMTask(models.Model):
+    """
+    CRM Task / Reminder with timezone-aware due_at, priority, assignee, status,
+    and optional link to Lead, Client, Deal, or lightweight project_ref.
+    'Overdue' is computed dynamically when status != 'Completed' and due_at < now.
+    """
+    PRIORITY_CHOICES = [
+        ('Low', 'Low'),
+        ('Medium', 'Medium'),
+        ('High', 'High'),
+        ('Urgent', 'Urgent'),
+    ]
+
+    STATUS_CHOICES = [
+        ('Pending', 'Pending'),
+        ('In Progress', 'In Progress'),
+        ('Completed', 'Completed'),
+    ]
+
+    id = models.CharField(max_length=64, primary_key=True, editable=False)
+    title = models.CharField(max_length=255, db_index=True)
+    description = models.TextField(blank=True, default='')
+    due_at = models.DateTimeField(null=True, blank=True, db_index=True)
+    priority = models.CharField(max_length=16, choices=PRIORITY_CHOICES, default='Medium', db_index=True)
+    status = models.CharField(max_length=24, choices=STATUS_CHOICES, default='Pending', db_index=True)
+    assignee = models.ForeignKey(
+        'auth.User',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='assigned_crm_tasks',
+    )
+    created_by = models.ForeignKey(
+        'auth.User',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='created_crm_tasks',
+    )
+    lead = models.ForeignKey(CRMLead, on_delete=models.SET_NULL, null=True, blank=True, related_name='tasks')
+    client = models.ForeignKey(CRMClient, on_delete=models.SET_NULL, null=True, blank=True, related_name='tasks')
+    deal = models.ForeignKey(CRMDeal, on_delete=models.SET_NULL, null=True, blank=True, related_name='tasks')
+    project_ref = models.CharField(max_length=64, blank=True, default='')
+    completed_at = models.DateTimeField(null=True, blank=True)
+    reminder_notified_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['status', 'due_at', '-created_at']
+        verbose_name = 'CRM Task'
+        verbose_name_plural = 'CRM Tasks'
+        indexes = [
+            Index(fields=['status', 'due_at']),
+            Index(fields=['assignee', 'status', 'due_at']),
+            Index(fields=['priority', 'due_at']),
+        ]
+
+    @property
+    def is_overdue(self):
+        from django.utils import timezone
+        return self.status != 'Completed' and self.due_at is not None and self.due_at < timezone.now()
+
+    def __str__(self):
+        return f"{self.title} ({self.status})"
+
+
+class CRMNotification(models.Model):
+    """
+    In-app notification strictly scoped to a single recipient user.
+    Uses UniqueConstraint(recipient, dedupe_key) to prevent duplicate delivery
+    for repeated events. Only generated for events that actually occurred.
+    """
+    EVENT_TYPE_CHOICES = [
+        ('new_inquiry', 'New Inquiry'),
+        ('consultation_booked', 'Consultation Booked'),
+        ('incoming_email', 'Incoming Email'),
+        ('payment_received', 'Payment Received'),
+        ('overdue_invoice', 'Overdue Invoice'),
+        ('approaching_task_deadline', 'Approaching Task Deadline'),
+        ('automation_failure', 'Automation Failure'),
+    ]
+
+    SEVERITY_CHOICES = [
+        ('info', 'Info'),
+        ('success', 'Success'),
+        ('warning', 'Warning'),
+        ('error', 'Error'),
+    ]
+
+    id = models.CharField(max_length=64, primary_key=True, editable=False)
+    recipient = models.ForeignKey(
+        'auth.User',
+        on_delete=models.CASCADE,
+        related_name='crm_notifications',
+    )
+    event_type = models.CharField(max_length=40, choices=EVENT_TYPE_CHOICES, db_index=True)
+    title = models.CharField(max_length=200)
+    message = models.TextField(blank=True, default='')
+    severity = models.CharField(max_length=16, choices=SEVERITY_CHOICES, default='info')
+    related_type = models.CharField(max_length=32, blank=True, default='')
+    related_id = models.CharField(max_length=64, blank=True, default='')
+    link_path = models.CharField(max_length=255, blank=True, default='')
+    dedupe_key = models.CharField(max_length=160, null=True, blank=True)
+    is_read = models.BooleanField(default=False, db_index=True)
+    read_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        ordering = ['-created_at']
+        verbose_name = 'CRM Notification'
+        verbose_name_plural = 'CRM Notifications'
+        indexes = [
+            Index(fields=['recipient', 'is_read', 'created_at']),
+            Index(fields=['event_type', 'created_at']),
+        ]
+        constraints = [
+            models.UniqueConstraint(
+                fields=['recipient', 'dedupe_key'],
+                name='unique_recipient_notification_dedupe',
+            ),
+        ]
+
+    def __str__(self):
+        return f"[{self.event_type}] -> {self.recipient_id}: {self.title}"
 
 
 class Service(models.Model):
@@ -130,6 +814,413 @@ class TeamMember(models.Model):
 
     def __str__(self):
         return f"{self.name} ({self.role})"
+
+
+class CRMProject(models.Model):
+    """
+    Internal CRM client delivery project — kept strictly separate from public
+    PortfolioItem case studies so internal budgets, deadlines, deals, and uploaded
+    files never leak to the public portfolio API. Optionally links to PortfolioItem.
+    """
+    STATUS_CHOICES = [
+        ('Planned', 'Planned'),
+        ('Active', 'Active'),
+        ('On Hold', 'On Hold'),
+        ('Completed', 'Completed'),
+        ('Delivered', 'Delivered'),
+        ('Cancelled', 'Cancelled'),
+    ]
+
+    id = models.CharField(max_length=64, primary_key=True, editable=False)
+    name = models.CharField(max_length=255, db_index=True)
+    description = models.TextField(blank=True, default='')
+    client = models.ForeignKey(
+        CRMClient,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name='projects',
+    )
+    originating_deal = models.ForeignKey(
+        CRMDeal,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='projects',
+    )
+    originating_proposal = models.ForeignKey(
+        CRMProposal,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='projects',
+    )
+    portfolio_item = models.OneToOneField(
+        PortfolioItem,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='crm_project',
+    )
+    category = models.CharField(max_length=128, blank=True, default='', db_index=True)
+    budget = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
+    currency = models.CharField(max_length=3, choices=CRMDeal.CURRENCY_CHOICES, default='USD')
+    start_date = models.DateField(null=True, blank=True)
+    deadline = models.DateField(null=True, blank=True, db_index=True)
+    delivery_date = models.DateField(null=True, blank=True)
+    status = models.CharField(max_length=24, choices=STATUS_CHOICES, default='Planned', db_index=True)
+    progress = models.PositiveSmallIntegerField(default=0)
+    assigned_member = models.ForeignKey(
+        TeamMember,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='assigned_crm_projects',
+    )
+    owner_user = models.ForeignKey(
+        'auth.User',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='owned_crm_projects',
+    )
+    external_links = models.JSONField(default=list, blank=True)
+    created_by = models.CharField(max_length=128, default='System')
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-created_at']
+        verbose_name = 'CRM Project'
+        verbose_name_plural = 'CRM Projects'
+        indexes = [
+            Index(fields=['status', 'deadline']),
+            Index(fields=['client', 'status']),
+        ]
+        constraints = [
+            CheckConstraint(
+                check=Q(progress__gte=0) & Q(progress__lte=100),
+                name='crm_project_progress_0_100',
+            ),
+            CheckConstraint(
+                check=Q(budget__gte=0) | Q(budget__isnull=True),
+                name='crm_project_non_negative_budget',
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.name} ({self.status} - {self.progress}%)"
+
+
+class CRMProjectActivity(models.Model):
+    """Append-only activity history ledger for internal CRM projects."""
+    id = models.CharField(max_length=64, primary_key=True, editable=False)
+    project = models.ForeignKey(CRMProject, on_delete=models.CASCADE, related_name='activities')
+    action = models.CharField(max_length=64, db_index=True)
+    summary = models.TextField()
+    actor = models.CharField(max_length=128, default='System')
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        ordering = ['-created_at']
+        verbose_name = 'CRM Project Activity'
+        verbose_name_plural = 'CRM Project Activities'
+        indexes = [
+            Index(fields=['project', 'created_at']),
+        ]
+
+    def __str__(self):
+        return f"[{self.project_id}] {self.action} by {self.actor}"
+
+
+class CRMProjectFile(models.Model):
+    """
+    Protected internal file attachment for a CRMProject.
+    Stored under SECURE_MEDIA_ROOT/crm_projects/ with UUID filename and served
+    exclusively through permission-checked download endpoint with hardened headers.
+    """
+    id = models.CharField(max_length=64, primary_key=True, editable=False)
+    project = models.ForeignKey(CRMProject, on_delete=models.CASCADE, related_name='files')
+    original_name = models.CharField(max_length=255)
+    stored_filename = models.CharField(max_length=128, unique=True)
+    content_type = models.CharField(max_length=128)
+    size_bytes = models.PositiveIntegerField(default=0)
+    uploaded_by = models.CharField(max_length=128, default='System')
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        ordering = ['-created_at']
+        verbose_name = 'CRM Project File'
+        verbose_name_plural = 'CRM Project Files'
+
+    def __str__(self):
+        return f"{self.original_name} ({self.project_id})"
+
+
+class CRMInvoice(models.Model):
+    """
+    Internal CRM invoice for record-keeping and manual payment tracking.
+    NO payment gateway or card credentials are stored.
+    All monetary totals are computed server-side using Decimal arithmetic (ROUND_HALF_UP).
+    """
+    STATUS_CHOICES = [
+        ('Draft', 'Draft'),
+        ('Sent', 'Sent'),
+        ('Unpaid', 'Unpaid'),
+        ('Partially Paid', 'Partially Paid'),
+        ('Paid', 'Paid'),
+        ('Overdue', 'Overdue'),
+        ('Cancelled', 'Cancelled'),
+    ]
+
+    id = models.CharField(max_length=64, primary_key=True, editable=False)
+    invoice_number = models.CharField(max_length=64, unique=True, db_index=True)
+    client = models.ForeignKey(
+        CRMClient,
+        on_delete=models.PROTECT,
+        related_name='invoices',
+    )
+    project = models.ForeignKey(
+        CRMProject,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='invoices',
+    )
+    deal = models.ForeignKey(
+        CRMDeal,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='invoices',
+    )
+    issue_date = models.DateField(db_index=True)
+    due_date = models.DateField(db_index=True)
+    currency = models.CharField(max_length=3, choices=CRMDeal.CURRENCY_CHOICES, default='USD')
+    line_items = models.JSONField(default=list, blank=True)
+    subtotal = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    discount_percent = models.DecimalField(max_digits=5, decimal_places=2, default=0)
+    discount_amount = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    tax_percent = models.DecimalField(max_digits=5, decimal_places=2, default=0)
+    tax_amount = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    total = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    paid_amount = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    balance = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    status = models.CharField(max_length=24, choices=STATUS_CHOICES, default='Draft', db_index=True)
+    recipient_email = models.EmailField(blank=True, default='')
+    notes = models.TextField(blank=True, default='')
+    sent_at = models.DateTimeField(null=True, blank=True)
+    sent_by = models.CharField(max_length=128, blank=True, default='')
+    last_send_error = models.TextField(blank=True, default='')
+    cancelled_at = models.DateTimeField(null=True, blank=True)
+    cancelled_reason = models.CharField(max_length=255, blank=True, default='')
+    created_by = models.CharField(max_length=128, default='System')
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-issue_date', '-created_at']
+        verbose_name = 'CRM Invoice'
+        verbose_name_plural = 'CRM Invoices'
+        indexes = [
+            Index(fields=['status', 'due_date']),
+            Index(fields=['client', 'status']),
+        ]
+        constraints = [
+            CheckConstraint(check=Q(subtotal__gte=0), name='crm_invoice_non_neg_subtotal'),
+            CheckConstraint(check=Q(total__gte=0), name='crm_invoice_non_neg_total'),
+            CheckConstraint(check=Q(paid_amount__gte=0), name='crm_invoice_non_neg_paid'),
+            CheckConstraint(check=Q(balance__gte=0), name='crm_invoice_non_neg_balance'),
+            CheckConstraint(
+                check=Q(discount_percent__gte=0) & Q(discount_percent__lte=100),
+                name='crm_invoice_discount_pct_0_100',
+            ),
+            CheckConstraint(
+                check=Q(tax_percent__gte=0) & Q(tax_percent__lte=100),
+                name='crm_invoice_tax_pct_0_100',
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.invoice_number} ({self.currency} {self.total} - {self.status})"
+
+
+class CRMPayment(models.Model):
+    """
+    Authorized manual payment record against a CRMInvoice.
+    Never stores credit/debit card numbers, CVVs, or banking passwords.
+    """
+    METHOD_CHOICES = [
+        ('Bank Transfer (SWIFT)', 'Bank Transfer (SWIFT)'),
+        ('Bank Transfer (ACH)', 'Bank Transfer (ACH)'),
+        ('Wire Transfer', 'Wire Transfer'),
+        ('Local Bank Transfer', 'Local Bank Transfer'),
+        ('Check', 'Check'),
+        ('Cash', 'Cash'),
+        ('Other', 'Other'),
+    ]
+
+    id = models.CharField(max_length=64, primary_key=True, editable=False)
+    invoice = models.ForeignKey(CRMInvoice, on_delete=models.PROTECT, related_name='payments')
+    amount = models.DecimalField(max_digits=12, decimal_places=2)
+    payment_date = models.DateField(db_index=True)
+    method = models.CharField(max_length=64, choices=METHOD_CHOICES, default='Bank Transfer (SWIFT)')
+    reference = models.CharField(max_length=128, blank=True, default='')
+    notes = models.TextField(blank=True, default='')
+    recorded_by = models.ForeignKey(
+        'auth.User',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='recorded_crm_payments',
+    )
+    recorded_by_username = models.CharField(max_length=128, default='System')
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        ordering = ['-payment_date', '-created_at']
+        verbose_name = 'CRM Payment'
+        verbose_name_plural = 'CRM Payments'
+        constraints = [
+            CheckConstraint(check=Q(amount__gt=0), name='crm_payment_positive_amount'),
+        ]
+
+    def __str__(self):
+        return f"{self.invoice.invoice_number}: {self.invoice.currency} {self.amount} ({self.method})"
+
+
+class CRMInvoiceActivity(models.Model):
+    """Append-only activity history ledger for invoices and recorded payments."""
+    id = models.CharField(max_length=64, primary_key=True, editable=False)
+    invoice = models.ForeignKey(CRMInvoice, on_delete=models.CASCADE, related_name='activities')
+    action = models.CharField(max_length=64, db_index=True)
+    summary = models.TextField()
+    actor = models.CharField(max_length=128, default='System')
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        ordering = ['-created_at']
+        verbose_name = 'CRM Invoice Activity'
+        verbose_name_plural = 'CRM Invoice Activities'
+        indexes = [
+            Index(fields=['invoice', 'created_at']),
+        ]
+
+    def __str__(self):
+        return f"[{self.invoice_id}] {self.action} by {self.actor}"
+
+
+class CRMAutomationWorkflow(models.Model):
+    """
+    Safe, declarative database-driven CRM automation workflow.
+    NO arbitrary code execution or user-supplied scripts allowed.
+    """
+    TRIGGER_CHOICES = [
+        ('inquiry_created', 'New website inquiry'),
+        ('proposal_sent', 'Proposal sent'),
+        ('consultation_booked', 'Consultation booked'),
+        ('deal_won', 'Deal won'),
+        ('invoice_due_overdue', 'Invoice due / overdue'),
+        ('task_approaching_deadline', 'Task approaching deadline'),
+    ]
+
+    id = models.CharField(max_length=64, primary_key=True, editable=False)
+    name = models.CharField(max_length=160)
+    description = models.TextField(blank=True, default='')
+    trigger_event = models.CharField(max_length=48, choices=TRIGGER_CHOICES, db_index=True)
+    is_enabled = models.BooleanField(default=True, db_index=True)
+    is_system = models.BooleanField(default=False)
+    requires_integration = models.CharField(max_length=64, blank=True, default='')
+    conditions = models.JSONField(default=list, blank=True)
+    actions = models.JSONField(default=list, blank=True)
+    delay_minutes = models.IntegerField(default=0)
+    respect_business_hours = models.BooleanField(default=False)
+    business_hours_start = models.IntegerField(default=9)
+    business_hours_end = models.IntegerField(default=18)
+    business_days = models.JSONField(default=list, blank=True)
+    max_retries = models.IntegerField(default=3)
+    created_by = models.CharField(max_length=128, default='System')
+    updated_by = models.CharField(max_length=128, default='System')
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['trigger_event', 'name']
+        verbose_name = 'CRM Automation Workflow'
+        verbose_name_plural = 'CRM Automation Workflows'
+        indexes = [
+            Index(fields=['trigger_event', 'is_enabled']),
+        ]
+        constraints = [
+            CheckConstraint(
+                check=Q(delay_minutes__gte=0) & Q(delay_minutes__lte=43200),
+                name='crm_auto_delay_range',
+            ),
+            CheckConstraint(
+                check=Q(max_retries__gte=0) & Q(max_retries__lte=10),
+                name='crm_auto_max_retries_range',
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.name} ({self.trigger_event}, enabled={self.is_enabled})"
+
+
+class CRMAutomationRun(models.Model):
+    """
+    Database-backed execution queue & immutable audit log for CRM workflows.
+    Provides idempotency, retry backoff, dead-letter state, and loop protection.
+    """
+    STATUS_CHOICES = [
+        ('queued', 'Queued'),
+        ('running', 'Running'),
+        ('completed', 'Completed'),
+        ('skipped', 'Skipped'),
+        ('failed', 'Failed'),
+        ('cancelled', 'Cancelled'),
+        ('dead_letter', 'Dead Letter'),
+    ]
+
+    id = models.CharField(max_length=64, primary_key=True, editable=False)
+    workflow = models.ForeignKey(CRMAutomationWorkflow, on_delete=models.CASCADE, related_name='runs')
+    trigger_event = models.CharField(max_length=48, db_index=True)
+    entity_type = models.CharField(max_length=32, db_index=True)
+    entity_id = models.CharField(max_length=64, db_index=True)
+    idempotency_key = models.CharField(max_length=180, db_index=True)
+    payload = models.JSONField(default=dict, blank=True)
+    status = models.CharField(max_length=24, choices=STATUS_CHOICES, default='queued', db_index=True)
+    scheduled_for = models.DateTimeField(db_index=True)
+    next_attempt_at = models.DateTimeField(null=True, blank=True, db_index=True)
+    attempt_count = models.IntegerField(default=0)
+    max_retries = models.IntegerField(default=3)
+    depth = models.IntegerField(default=0)
+    origin = models.CharField(max_length=64, default='event')
+    action_results = models.JSONField(default=list, blank=True)
+    error_message = models.TextField(blank=True, default='')
+    cancel_reason = models.CharField(max_length=255, blank=True, default='')
+    started_at = models.DateTimeField(null=True, blank=True)
+    completed_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-created_at']
+        verbose_name = 'CRM Automation Run'
+        verbose_name_plural = 'CRM Automation Runs'
+        indexes = [
+            Index(fields=['status', 'scheduled_for']),
+            Index(fields=['status', 'next_attempt_at']),
+            Index(fields=['entity_type', 'entity_id', 'status']),
+        ]
+        constraints = [
+            models.UniqueConstraint(
+                fields=['workflow', 'idempotency_key'],
+                name='unique_workflow_run_idempotency',
+            ),
+        ]
+
+    def __str__(self):
+        return f"[{self.status}] {self.workflow_id} -> {self.entity_type}:{self.entity_id}"
 
 
 class SiteSetting(models.Model):

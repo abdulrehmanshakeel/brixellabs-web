@@ -11,8 +11,10 @@ import logging
 REDACTION_PATTERNS = [
     # Bearer tokens
     (re.compile(r'Bearer\s+[a-zA-Z0-9_\-\.]{15,}', re.IGNORECASE), 'Bearer [REDACTED_TOKEN]'),
-    # Passwords in query strings or JSON keys
-    (re.compile(r'(["\']?(?:password|passwd|pass|secret|api_key|token)["\']?\s*[:=]\s*["\'])([^"\'\s&]+)(["\']?)', re.IGNORECASE), r'\1[REDACTED]\3'),
+    # Provider HTTP API keys (Resend, Brevo, generic sk- keys)
+    (re.compile(r'\b(?:re_[a-zA-Z0-9_]{10,}|xkeysib-[a-zA-Z0-9\-]{10,}|sk-[a-zA-Z0-9\-]{16,})\b'), '[REDACTED_API_KEY]'),
+    # Passwords/secrets/tokens in query strings or JSON keys (quoted OR unquoted)
+    (re.compile(r'(["\']?(?:password|passwd|pass|secret|api_key|apikey|token)["\']?\s*[:=]\s*["\']?)([^"\'\s&,;}]+)(["\']?)', re.IGNORECASE), r'\1[REDACTED]\3'),
     # Database connection URLs with passwords
     (re.compile(r'(postgresql|postgres|mysql|sqlite)://([^:]+):([^@]+)@', re.IGNORECASE), r'\1://\2:[REDACTED_DB_PASS]@'),
     # Credit card numbers (13 to 16 digits)

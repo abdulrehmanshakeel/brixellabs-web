@@ -192,8 +192,8 @@ export function App() {
     }
   }, [currentPath]);
 
-  // If on Admin Portal route, render standalone Admin Command Center with strict noindex directives
-  if (normalizedPath === '/admin') {
+  // If on Admin Portal route (including nested /admin/crm/* routes), render standalone Admin Command Center with strict noindex directives
+  if (normalizedPath === '/admin' || normalizedPath.startsWith('/admin/')) {
     return (
       <>
         <SEOHead currentPath="/admin" />

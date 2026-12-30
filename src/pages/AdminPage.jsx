@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { adminStorage } from '../utils/adminStorage';
 import AdminLogin from '../components/admin/AdminLogin';
 import AdminSidebar from '../components/admin/AdminSidebar';
@@ -10,13 +10,49 @@ import AdminPortfolio from '../components/admin/AdminPortfolio';
 import AdminTeam from '../components/admin/AdminTeam';
 import AdminSettings from '../components/admin/AdminSettings';
 import AdminAuditLogs from '../components/admin/AdminAuditLogs';
+import CRMOverview from '../components/admin/crm/CRMOverview';
+import CRMLeads from '../components/admin/crm/CRMLeads';
+import CRMClients from '../components/admin/crm/CRMClients';
+import CRMDeals from '../components/admin/crm/CRMDeals';
+import CRMProposals from '../components/admin/crm/CRMProposals';
+import CRMEmails from '../components/admin/crm/CRMEmails';
+import CRMTasks from '../components/admin/crm/CRMTasks';
+import CRMNotifications from '../components/admin/crm/CRMNotifications';
+import CRMProjects from '../components/admin/crm/CRMProjects';
+import CRMInvoices from '../components/admin/crm/CRMInvoices';
+import CRMAutomations from '../components/admin/crm/CRMAutomations';
+import CRMReports from '../components/admin/crm/CRMReports';
+import CRMAuditLogs from '../components/admin/crm/CRMAuditLogs';
+import CRMSettings from '../components/admin/crm/CRMSettings';
+import CRMSectionFoundation from '../components/admin/crm/CRMSectionFoundation';
+import {
+  CRM_TAB_PREFIX,
+  resolveAdminTabFromPath,
+  resolvePathFromAdminTab,
+} from '../components/admin/crm/crmConfig';
+import { apiClient } from '../api/client';
 import { CheckCircle2, AlertCircle, Info, X } from 'lucide-react';
 
 export default function AdminPage() {
   const [isAuthenticated, setIsAuthenticated] = useState(adminStorage.isAuthenticated());
-  const [activeTab, setActiveTab] = useState('overview');
+  const [activeTab, setActiveTabState] = useState(() =>
+    resolveAdminTabFromPath(window.location.pathname)
+  );
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+  const [unreadNotifications, setUnreadNotifications] = useState(null);
   const [toast, setToast] = useState(null);
+  const [crmProfile, setCrmProfile] = useState(null);
+  const [crmAuthError, setCrmAuthError] = useState(null);
+  const [inquiryUnreadCount, setInquiryUnreadCount] = useState(0);
+  const profileSeqRef = useRef(0);
+
+  const setActiveTab = (nextTab) => {
+    setActiveTabState(nextTab);
+    const targetPath = resolvePathFromAdminTab(nextTab);
+    if (window.location.pathname !== targetPath) {
+      window.history.pushState({}, '', targetPath);
+    }
+  };
 
   // Dynamic Data States
   const [inquiries, setInquiries] = useState([]);
@@ -34,6 +70,40 @@ export default function AdminPage() {
     setSettings(adminStorage.getSettings());
     setAuditLogs(adminStorage.getAuditLogs());
   };
+
+  const handleSummaryChange = React.useCallback((summary) => {
+    if (summary && typeof summary.unread === 'number') {
+      setInquiryUnreadCount(summary.unread);
+    }
+  }, []);
+
+  const loadCrmProfile = async () => {
+    const seq = ++profileSeqRef.current;
+    const res = await apiClient.getCRMMe();
+    if (seq !== profileSeqRef.current) return;
+    if (res.ok && res.data) {
+      setCrmProfile(res.data);
+      setCrmAuthError(null);
+      if (res.data.allowed_sections?.includes('leads')) {
+        const inqRes = await apiClient.getInquiries({ page: 1, page_size: 1 });
+        if (seq !== profileSeqRef.current) return;
+        if (inqRes.ok && inqRes.data?.summary) {
+          setInquiryUnreadCount(inqRes.data.summary.unread ?? 0);
+        }
+      }
+    } else {
+      setCrmProfile(null);
+      setCrmAuthError(res.status || 'offline');
+    }
+  };
+
+  useEffect(() => {
+    const handlePopState = () => {
+      setActiveTabState(resolveAdminTabFromPath(window.location.pathname));
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
 
   useEffect(() => {
     // Strictly enforce noindex & nofollow directives for search engine crawlers
@@ -54,6 +124,12 @@ export default function AdminPage() {
     setMetaTag('bingbot', 'noindex, nofollow, noarchive, nosnippet');
 
     refreshData();
+    if (isAuthenticated) {
+      loadCrmProfile();
+    } else {
+      setCrmProfile(null);
+      setCrmAuthError(null);
+    }
     window.scrollTo(0, 0);
   }, [isAuthenticated]);
 
@@ -71,8 +147,12 @@ export default function AdminPage() {
   };
 
   const handleLogout = () => {
+    profileSeqRef.current += 1;
     adminStorage.logout();
     setIsAuthenticated(false);
+    setCrmProfile(null);
+    setCrmAuthError(null);
+    setInquiryUnreadCount(0);
     showToast('Logged out successfully', 'info');
   };
 
@@ -104,7 +184,9 @@ export default function AdminPage() {
         activeTab={activeTab}
         setActiveTab={setActiveTab}
         onLogout={handleLogout}
-        inquiriesCount={inquiries.filter(i => (i.status || '').toLowerCase() === 'new').length}
+        crmProfile={crmProfile}
+        crmAuthError={crmAuthError}
+        inquiriesCount={inquiryUnreadCount}
         servicesCount={services.length}
         portfolioCount={portfolio.length}
         teamCount={team.length}
@@ -117,12 +199,21 @@ export default function AdminPage() {
         {/* Top Header */}
         <AdminHeader
           activeTab={activeTab}
+          crmProfile={crmProfile}
+          isSidebarOpen={isSidebarOpen}
           onLogout={handleLogout}
           onToggleSidebar={() => setIsSidebarOpen(!isSidebarOpen)}
+          onNavigateTab={setActiveTab}
+          unreadNotifications={unreadNotifications}
+          onUnreadChange={setUnreadNotifications}
           onAddLead={() => setActiveTab('inquiries')}
-          onExportCSV={() => {
-            adminStorage.exportInquiriesCSV();
-            showToast('Customer inquiries exported to Excel', 'success');
+          onExportCSV={async () => {
+            const res = await apiClient.exportInquiriesCSV();
+            if (res.ok) {
+              showToast('Customer inquiries exported to CSV', 'success');
+            } else {
+              showToast(res.error || 'Could not export inquiries CSV', 'error');
+            }
           }}
         />
 
@@ -141,8 +232,9 @@ export default function AdminPage() {
 
           {activeTab === 'inquiries' && (
             <AdminInquiries
-              inquiries={inquiries}
-              onRefresh={refreshData}
+              crmProfile={crmProfile}
+              onNavigateTab={setActiveTab}
+              onSummaryChange={handleSummaryChange}
               showToast={showToast}
             />
           )}
@@ -158,6 +250,8 @@ export default function AdminPage() {
           {activeTab === 'portfolio' && (
             <AdminPortfolio
               portfolio={portfolio}
+              crmProfile={crmProfile}
+              onNavigateTab={setActiveTab}
               onRefresh={refreshData}
               showToast={showToast}
             />
@@ -184,6 +278,124 @@ export default function AdminPage() {
               auditLogs={auditLogs}
               onRefresh={refreshData}
               showToast={showToast}
+            />
+          )}
+
+          {activeTab === 'crm:overview' && (
+            <CRMOverview
+              onNavigateTab={setActiveTab}
+              crmProfile={crmProfile}
+            />
+          )}
+
+          {activeTab === 'crm:leads' && (
+            <CRMLeads
+              onNavigateTab={setActiveTab}
+              crmProfile={crmProfile}
+              showToast={showToast}
+            />
+          )}
+
+          {activeTab === 'crm:clients' && (
+            <CRMClients
+              onNavigateTab={setActiveTab}
+              crmProfile={crmProfile}
+              showToast={showToast}
+            />
+          )}
+
+          {activeTab === 'crm:pipeline' && (
+            <CRMDeals
+              onNavigateTab={setActiveTab}
+              crmProfile={crmProfile}
+              showToast={showToast}
+            />
+          )}
+
+          {activeTab === 'crm:proposals' && (
+            <CRMProposals
+              onNavigateTab={setActiveTab}
+              crmProfile={crmProfile}
+              showToast={showToast}
+            />
+          )}
+
+          {activeTab === 'crm:emails' && (
+            <CRMEmails
+              onNavigateTab={setActiveTab}
+              crmProfile={crmProfile}
+              showToast={showToast}
+            />
+          )}
+
+          {activeTab === 'crm:follow-ups' && (
+            <CRMTasks
+              onNavigateTab={setActiveTab}
+              crmProfile={crmProfile}
+              showToast={showToast}
+            />
+          )}
+
+          {activeTab === 'crm:notifications' && (
+            <CRMNotifications
+              onNavigateTab={setActiveTab}
+              crmProfile={crmProfile}
+              onUnreadChange={setUnreadNotifications}
+            />
+          )}
+
+          {activeTab === 'crm:projects' && (
+            <CRMProjects
+              onNavigateTab={setActiveTab}
+              crmProfile={crmProfile}
+              showToast={showToast}
+            />
+          )}
+
+          {activeTab === 'crm:invoices' && (
+            <CRMInvoices
+              onNavigateTab={setActiveTab}
+              crmProfile={crmProfile}
+              showToast={showToast}
+            />
+          )}
+
+          {activeTab === 'crm:automations' && (
+            <CRMAutomations
+              onNavigateTab={setActiveTab}
+              crmProfile={crmProfile}
+              showToast={showToast}
+            />
+          )}
+
+          {activeTab === 'crm:reports' && (
+            <CRMReports
+              onNavigateTab={setActiveTab}
+              crmProfile={crmProfile}
+              showToast={showToast}
+            />
+          )}
+
+          {activeTab === 'crm:activity' && (
+            <CRMAuditLogs
+              onNavigateTab={setActiveTab}
+              crmProfile={crmProfile}
+            />
+          )}
+
+          {activeTab === 'crm:settings' && (
+            <CRMSettings
+              onNavigateTab={setActiveTab}
+              crmProfile={crmProfile}
+              showToast={showToast}
+            />
+          )}
+
+          {activeTab.startsWith(CRM_TAB_PREFIX) && activeTab !== 'crm:overview' && activeTab !== 'crm:leads' && activeTab !== 'crm:clients' && activeTab !== 'crm:pipeline' && activeTab !== 'crm:proposals' && activeTab !== 'crm:emails' && activeTab !== 'crm:follow-ups' && activeTab !== 'crm:notifications' && activeTab !== 'crm:projects' && activeTab !== 'crm:invoices' && activeTab !== 'crm:automations' && activeTab !== 'crm:reports' && activeTab !== 'crm:activity' && activeTab !== 'crm:settings' && (
+            <CRMSectionFoundation
+              sectionSlug={activeTab.slice(CRM_TAB_PREFIX.length)}
+              onNavigateTab={setActiveTab}
+              crmProfile={crmProfile}
             />
           )}
         </main>
