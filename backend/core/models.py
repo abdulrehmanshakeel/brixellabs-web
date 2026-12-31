@@ -55,7 +55,7 @@ class Inquiry(models.Model):
         ]
         constraints = [
             CheckConstraint(
-                check=Q(email__contains='@'),
+                condition=Q(email__contains='@'),
                 name='valid_inquiry_email_format'
             ),
         ]
@@ -165,11 +165,11 @@ class CRMLead(models.Model):
         ]
         constraints = [
             CheckConstraint(
-                check=Q(email__contains='@'),
+                condition=Q(email__contains='@'),
                 name='valid_crm_lead_email_format'
             ),
             CheckConstraint(
-                check=Q(estimated_budget__gte=0) | Q(estimated_budget__isnull=True),
+                condition=Q(estimated_budget__gte=0) | Q(estimated_budget__isnull=True),
                 name='non_negative_lead_budget'
             ),
         ]
@@ -256,7 +256,7 @@ class CRMClient(models.Model):
         ]
         constraints = [
             CheckConstraint(
-                check=Q(email__contains='@'),
+                condition=Q(email__contains='@'),
                 name='valid_crm_client_email_format',
             ),
         ]
@@ -309,7 +309,7 @@ class CRMPrivateNote(models.Model):
         ]
         constraints = [
             CheckConstraint(
-                check=(
+                condition=(
                     (Q(lead__isnull=False) & Q(client__isnull=True))
                     | (Q(lead__isnull=True) & Q(client__isnull=False))
                 ),
@@ -391,11 +391,11 @@ class CRMDeal(models.Model):
         ]
         constraints = [
             CheckConstraint(
-                check=Q(lead__isnull=False) | Q(client__isnull=False),
+                condition=Q(lead__isnull=False) | Q(client__isnull=False),
                 name='deal_requires_lead_or_client',
             ),
             CheckConstraint(
-                check=Q(estimated_value__gte=0),
+                condition=Q(estimated_value__gte=0),
                 name='non_negative_deal_value',
             ),
         ]
@@ -472,7 +472,7 @@ class CRMProposal(models.Model):
         ]
         constraints = [
             CheckConstraint(
-                check=Q(total_value__gte=0),
+                condition=Q(total_value__gte=0),
                 name='non_negative_proposal_value',
             ),
         ]
@@ -597,7 +597,7 @@ class CRMEmailLog(models.Model):
         ]
         constraints = [
             CheckConstraint(
-                check=(
+                condition=(
                     Q(inquiry__isnull=False)
                     | Q(lead__isnull=False)
                     | Q(client__isnull=False)
@@ -899,11 +899,11 @@ class CRMProject(models.Model):
         ]
         constraints = [
             CheckConstraint(
-                check=Q(progress__gte=0) & Q(progress__lte=100),
+                condition=Q(progress__gte=0) & Q(progress__lte=100),
                 name='crm_project_progress_0_100',
             ),
             CheckConstraint(
-                check=Q(budget__gte=0) | Q(budget__isnull=True),
+                condition=Q(budget__gte=0) | Q(budget__isnull=True),
                 name='crm_project_non_negative_budget',
             ),
         ]
@@ -1027,16 +1027,16 @@ class CRMInvoice(models.Model):
             Index(fields=['client', 'status']),
         ]
         constraints = [
-            CheckConstraint(check=Q(subtotal__gte=0), name='crm_invoice_non_neg_subtotal'),
-            CheckConstraint(check=Q(total__gte=0), name='crm_invoice_non_neg_total'),
-            CheckConstraint(check=Q(paid_amount__gte=0), name='crm_invoice_non_neg_paid'),
-            CheckConstraint(check=Q(balance__gte=0), name='crm_invoice_non_neg_balance'),
+            CheckConstraint(condition=Q(subtotal__gte=0), name='crm_invoice_non_neg_subtotal'),
+            CheckConstraint(condition=Q(total__gte=0), name='crm_invoice_non_neg_total'),
+            CheckConstraint(condition=Q(paid_amount__gte=0), name='crm_invoice_non_neg_paid'),
+            CheckConstraint(condition=Q(balance__gte=0), name='crm_invoice_non_neg_balance'),
             CheckConstraint(
-                check=Q(discount_percent__gte=0) & Q(discount_percent__lte=100),
+                condition=Q(discount_percent__gte=0) & Q(discount_percent__lte=100),
                 name='crm_invoice_discount_pct_0_100',
             ),
             CheckConstraint(
-                check=Q(tax_percent__gte=0) & Q(tax_percent__lte=100),
+                condition=Q(tax_percent__gte=0) & Q(tax_percent__lte=100),
                 name='crm_invoice_tax_pct_0_100',
             ),
         ]
@@ -1082,7 +1082,7 @@ class CRMPayment(models.Model):
         verbose_name = 'CRM Payment'
         verbose_name_plural = 'CRM Payments'
         constraints = [
-            CheckConstraint(check=Q(amount__gt=0), name='crm_payment_positive_amount'),
+            CheckConstraint(condition=Q(amount__gt=0), name='crm_payment_positive_amount'),
         ]
 
     def __str__(self):
@@ -1153,11 +1153,11 @@ class CRMAutomationWorkflow(models.Model):
         ]
         constraints = [
             CheckConstraint(
-                check=Q(delay_minutes__gte=0) & Q(delay_minutes__lte=43200),
+                condition=Q(delay_minutes__gte=0) & Q(delay_minutes__lte=43200),
                 name='crm_auto_delay_range',
             ),
             CheckConstraint(
-                check=Q(max_retries__gte=0) & Q(max_retries__lte=10),
+                condition=Q(max_retries__gte=0) & Q(max_retries__lte=10),
                 name='crm_auto_max_retries_range',
             ),
         ]
@@ -1280,7 +1280,7 @@ class NewsletterSubscriber(models.Model):
         ]
         constraints = [
             CheckConstraint(
-                check=Q(email__contains='@'),
+                condition=Q(email__contains='@'),
                 name='valid_newsletter_email_format'
             ),
         ]
