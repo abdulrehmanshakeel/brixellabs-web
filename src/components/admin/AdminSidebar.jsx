@@ -182,8 +182,9 @@ export const AdminSidebar = ({
                   {visibleCrmSections.map((sec) => {
                     const IconComp = sec.icon;
                     const isActive = activeTab === sec.tabId;
+                    const crmLeadsCount = Number(crmProfile?.crm_leads_count) || 0;
                     const badge =
-                      sec.slug === 'leads' && inquiriesCount > 0 ? inquiriesCount : null;
+                      sec.slug === 'leads' && crmLeadsCount > 0 ? crmLeadsCount : null;
 
                     return (
                       <li key={sec.tabId}>

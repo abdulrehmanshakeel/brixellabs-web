@@ -55,9 +55,11 @@ class CRMMeView(APIView):
             for slug, meta in CRM_SECTIONS.items()
             if slug in profile['allowed_sections']
         ]
+        can_view_leads = 'leads' in profile['allowed_sections']
         return Response({
             **profile,
             'sections': sections,
+            'crm_leads_count': CRMLead.objects.count() if can_view_leads else None,
             'server_time': timezone.now().isoformat(),
         })
 
