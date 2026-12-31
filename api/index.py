@@ -9,7 +9,8 @@ BACKEND_DIR = ROOT_DIR / "backend"
 if str(BACKEND_DIR) not in sys.path:
     sys.path.insert(0, str(BACKEND_DIR))
 
-os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'brixellabs_backend.settings')
+_settings_module = os.environ.get('DJANGO_SETTINGS_MODULE', '').strip()
+os.environ['DJANGO_SETTINGS_MODULE'] = _settings_module or 'brixellabs_backend.settings'
 
 from django.core.wsgi import get_wsgi_application
 
