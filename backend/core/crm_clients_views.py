@@ -312,7 +312,6 @@ class CRMLeadConvertToClientView(APIView):
             with transaction.atomic():
                 lead = (
                     CRMLead.objects.select_for_update()
-                    .select_related('source_inquiry', 'owner')
                     .filter(pk=lead_id)
                     .first()
                 )

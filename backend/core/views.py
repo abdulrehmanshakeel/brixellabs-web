@@ -629,7 +629,6 @@ class InquiryViewSet(viewsets.ModelViewSet):
             with transaction.atomic():
                 inquiry = (
                     Inquiry.objects.select_for_update()
-                    .select_related('crm_lead')
                     .filter(pk=pk)
                     .first()
                 )
