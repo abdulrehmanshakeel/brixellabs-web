@@ -11,8 +11,8 @@ import {
   Eye,
   Mail,
   MailOpen,
+  MessageCircle,
   MessageSquare,
-  Phone,
   RefreshCw,
   RotateCcw,
   Search,
@@ -833,7 +833,7 @@ export default function AdminInquiries({ crmProfile, onNavigateTab, onSummaryCha
                               title="Open WhatsApp chat"
                               aria-label={`Open WhatsApp chat with ${decodeDisplayText(inq.name)}`}
                             >
-                              <Phone className="w-3.5 h-3.5" aria-hidden="true" />
+                              <MessageCircle className="w-3.5 h-3.5" aria-hidden="true" />
                             </a>
                           ) : null}
 
@@ -1038,13 +1038,13 @@ export default function AdminInquiries({ crmProfile, onNavigateTab, onSummaryCha
                           rel="noopener noreferrer"
                           className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-500/15 border border-emerald-400/35 text-emerald-200 hover:bg-emerald-500/25 text-xs font-medium"
                         >
-                          <Phone className="w-3.5 h-3.5" aria-hidden="true" />
+                          <MessageCircle className="w-3.5 h-3.5" aria-hidden="true" />
                           <span>WhatsApp</span>
                           <ExternalLink className="w-3 h-3" aria-hidden="true" />
                         </a>
                       ) : (
                         <span className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white/5 border border-white/10 text-[11px] text-slate-400">
-                          <Phone className="w-3 h-3" aria-hidden="true" />
+                          <MessageCircle className="w-3 h-3" aria-hidden="true" />
                           <span>No valid WhatsApp number</span>
                         </span>
                       )}

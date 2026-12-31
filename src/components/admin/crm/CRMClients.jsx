@@ -10,7 +10,7 @@ import {
   Globe,
   Link2,
   Mail,
-  Phone,
+  MessageCircle,
   Plus,
   RefreshCw,
   Search,
@@ -493,7 +493,7 @@ export default function CRMClients({ onNavigateTab, crmProfile, showToast }) {
                           <div className="inline-flex items-center gap-1">
                             {waUrl ? (
                               <a href={waUrl} target="_blank" rel="noopener noreferrer" className="p-1.5 rounded-lg text-emerald-300 hover:bg-emerald-500/15" title="Open WhatsApp">
-                                <Phone className="w-3.5 h-3.5" aria-hidden="true" />
+                                <MessageCircle className="w-3.5 h-3.5" aria-hidden="true" />
                               </a>
                             ) : null}
                             <button type="button" onClick={() => openClientDetail(c.id)} className="p-1.5 rounded-lg text-slate-300 hover:text-[#2DD8C9] hover:bg-white/10 cursor-pointer" aria-label={`Open client ${decodeDisplayText(c.company_name || c.contact_name)}`}>
@@ -569,7 +569,7 @@ export default function CRMClients({ onNavigateTab, crmProfile, showToast }) {
                     <h3 className="font-semibold uppercase tracking-wider text-slate-400">Client Profile</h3>
                     {(detailState.data.whatsapp_url || buildSafeWhatsAppUrl(detailState.data.phone, detailState.data.contact_name)) ? (
                       <a href={detailState.data.whatsapp_url || buildSafeWhatsAppUrl(detailState.data.phone, detailState.data.contact_name)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-emerald-300 hover:underline">
-                        <Phone className="w-3 h-3" /><span>WhatsApp</span><ExternalLink className="w-3 h-3" />
+                        <MessageCircle className="w-3 h-3" /><span>WhatsApp</span><ExternalLink className="w-3 h-3" />
                       </a>
                     ) : null}
                   </div>

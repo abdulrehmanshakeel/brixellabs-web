@@ -12,7 +12,7 @@ import {
   Globe,
   History,
   Link2,
-  Phone,
+  MessageCircle,
   Plus,
   RefreshCw,
   Search,
@@ -769,7 +769,7 @@ export default function CRMLeads({ onNavigateTab, crmProfile, showToast }) {
                                 className="p-1.5 rounded-lg text-emerald-300 hover:bg-emerald-500/15"
                                 title="Open WhatsApp chat"
                               >
-                                <Phone className="w-3.5 h-3.5" aria-hidden="true" />
+                                <MessageCircle className="w-3.5 h-3.5" aria-hidden="true" />
                               </a>
                             ) : null}
                             <button
@@ -1006,7 +1006,7 @@ export default function CRMLeads({ onNavigateTab, crmProfile, showToast }) {
                         rel="noopener noreferrer"
                         className="inline-flex items-center gap-1 text-emerald-300 hover:underline"
                       >
-                        <Phone className="w-3 h-3" aria-hidden="true" />
+                        <MessageCircle className="w-3 h-3" aria-hidden="true" />
                         <span>WhatsApp</span>
                         <ExternalLink className="w-3 h-3" aria-hidden="true" />
                       </a>
