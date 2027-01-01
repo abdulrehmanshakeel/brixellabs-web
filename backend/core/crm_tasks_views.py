@@ -23,7 +23,11 @@ from .crm_views import _get_client_ip
 from .models import AuditLog, CRMNotification, CRMTask
 from .notifications_service import (
     check_approaching_task_deadlines,
+    check_overdue_tasks,
     create_notification_safe,
+    get_user_notification_prefs,
+    notify_task_reassigned,
+    set_user_notification_prefs,
 )
 from .serializers import CRMNotificationSerializer, CRMTaskSerializer
 
@@ -44,6 +48,12 @@ NOTIFICATION_EVENT_STATUS = {
     'overdue_invoice': {'live': True, 'note': 'Triggered via approved overdue scan (POST /api/crm/invoices/check-overdue/).'},
     'consultation_booked': {'live': False, 'note': 'Awaiting Cal.com webhook integration (no fake events emitted).'},
     'incoming_email': {'live': False, 'note': 'Awaiting inbound mailbox provider/API approval (no fake events emitted).'},
+    'new_reply': {'live': True, 'note': 'Emitted when verified inbound reply is ingested.'},
+    'needs_attention': {'live': True, 'note': 'Emitted when a prospect is flagged Needs Attention.'},
+    'delivery_failure': {'live': True, 'note': 'Emitted on hard bounce or send failure.'},
+    'sequence_paused': {'live': True, 'note': 'Emitted when a sequence pauses automatically or manually.'},
+    'meeting_booked': {'live': False, 'note': 'Awaiting Cal.com webhook integration.'},
+    'task_overdue': {'live': True, 'note': 'Triggered via overdue scan (POST /api/crm/notifications/check-overdue/).'},
 }
 
 
@@ -59,6 +69,8 @@ def _scope_tasks_queryset(user):
             | Q(lead__isnull=False)
             | Q(client__isnull=False)
             | Q(deal__isnull=False)
+            | Q(outreach_prospect__isnull=False)
+            | Q(outreach_campaign__isnull=False)
         )
     if role == 'delivery':
         return qs.filter(
@@ -267,6 +279,7 @@ class CRMTaskDetailView(APIView):
 
         old_due = task.due_at
         old_status = task.status
+        old_assignee = task.assignee
         serializer = CRMTaskSerializer(task, data=request.data, partial=True)
         serializer.is_valid(raise_exception=True)
 
@@ -287,6 +300,9 @@ class CRMTaskDetailView(APIView):
                 user=request.user.username,
                 ip_address=_get_client_ip(request),
             )
+
+        if task.assignee_id != (old_assignee.id if old_assignee else None):
+            notify_task_reassigned(task, old_assignee, task.assignee, actor=request.user.username)
 
         if task.status != 'Completed' and task.assignee:
             check_approaching_task_deadlines(window_hours=24, recipient_only=task.assignee)
@@ -417,3 +433,25 @@ class CRMNotificationCheckDeadlinesView(APIView):
         created = check_approaching_task_deadlines(window_hours=window_hours, recipient_only=recipient_scope)
         unread = CRMNotification.objects.filter(recipient=request.user, is_read=False).count()
         return Response({'created_count': created, 'unread_count': unread, 'window_hours': window_hours})
+
+
+class CRMNotificationCheckOverdueView(APIView):
+    permission_classes = [IsCRMUser]
+
+    def post(self, request):
+        role = resolve_crm_role(request.user)
+        scope = None if role == 'admin' else request.user
+        created = check_overdue_tasks(recipient_only=scope)
+        unread = CRMNotification.objects.filter(recipient=request.user, is_read=False).count()
+        return Response({'created_count': created, 'unread_count': unread})
+
+
+class CRMNotificationPreferencesView(APIView):
+    permission_classes = [IsCRMUser]
+
+    def get(self, request):
+        return Response({'preferences': get_user_notification_prefs(request.user)})
+
+    def put(self, request):
+        updated = set_user_notification_prefs(request.user, request.data if isinstance(request.data, dict) else {})
+        return Response({'preferences': updated})

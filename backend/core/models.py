@@ -668,7 +668,18 @@ class CRMTask(models.Model):
         blank=True,
         related_name='tasks',
     )
+    outreach_thread = models.ForeignKey(
+        'OutreachEmailThread',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='tasks',
+    )
     project_ref = models.CharField(max_length=64, blank=True, default='')
+    due_timezone = models.CharField(max_length=64, blank=True, default='Asia/Karachi')
+    reminder_at = models.DateTimeField(null=True, blank=True, db_index=True)
+    overdue_notified_at = models.DateTimeField(null=True, blank=True)
+    manual_next_step = models.CharField(max_length=255, blank=True, default='')
     completed_at = models.DateTimeField(null=True, blank=True)
     reminder_notified_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True, db_index=True)
@@ -707,6 +718,12 @@ class CRMNotification(models.Model):
         ('overdue_invoice', 'Overdue Invoice'),
         ('approaching_task_deadline', 'Approaching Task Deadline'),
         ('automation_failure', 'Automation Failure'),
+        ('new_reply', 'New Reply'),
+        ('needs_attention', 'Needs Attention'),
+        ('delivery_failure', 'Delivery Failure'),
+        ('sequence_paused', 'Sequence Paused'),
+        ('meeting_booked', 'Meeting Booked'),
+        ('task_overdue', 'Task Overdue'),
     ]
 
     SEVERITY_CHOICES = [

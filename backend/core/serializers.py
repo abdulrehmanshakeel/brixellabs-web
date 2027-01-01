@@ -728,17 +728,18 @@ class CRMTaskSerializer(serializers.ModelSerializer):
     class Meta:
         model = CRMTask
         fields = (
-            'id', 'title', 'description', 'due_at', 'due_at_local',
+            'id', 'title', 'description', 'due_at', 'due_at_local', 'due_timezone',
+            'reminder_at', 'overdue_notified_at', 'manual_next_step',
             'priority', 'status', 'effective_status', 'is_overdue',
             'assignee', 'assignee_username', 'created_by', 'created_by_username',
             'lead', 'lead_name', 'client', 'client_name',
-            'deal', 'deal_title', 'project_ref',
-            'completed_at', 'reminder_notified_at', 'created_at', 'updated_at',
+            'deal', 'deal_title', 'outreach_prospect', 'outreach_campaign', 'outreach_thread',
+            'project_ref', 'completed_at', 'reminder_notified_at', 'created_at', 'updated_at',
         )
         read_only_fields = (
             'id', 'created_by', 'created_by_username',
             'is_overdue', 'effective_status', 'due_at_local',
-            'completed_at', 'reminder_notified_at', 'created_at', 'updated_at',
+            'completed_at', 'reminder_notified_at', 'overdue_notified_at', 'created_at', 'updated_at',
         )
 
     def get_client_name(self, obj):

@@ -55,9 +55,11 @@ from .crm_emails_views import (
 )
 from .crm_tasks_views import (
     CRMNotificationCheckDeadlinesView,
+    CRMNotificationCheckOverdueView,
     CRMNotificationListView,
     CRMNotificationMarkAllReadView,
     CRMNotificationMarkReadView,
+    CRMNotificationPreferencesView,
     CRMNotificationUnreadCountView,
     CRMTaskAssigneesView,
     CRMTaskDetailView,
@@ -267,6 +269,8 @@ urlpatterns = [
     path('crm/notifications/unread-count/', CRMNotificationUnreadCountView.as_view(), name='crm-notifications-unread-count'),
     path('crm/notifications/mark-all-read/', CRMNotificationMarkAllReadView.as_view(), name='crm-notifications-mark-all-read'),
     path('crm/notifications/check-deadlines/', CRMNotificationCheckDeadlinesView.as_view(), name='crm-notifications-check-deadlines'),
+    path('crm/notifications/check-overdue/', CRMNotificationCheckOverdueView.as_view(), name='crm-notifications-check-overdue'),
+    path('crm/notifications/preferences/', CRMNotificationPreferencesView.as_view(), name='crm-notifications-preferences'),
     path('crm/notifications/<str:notif_id>/read/', CRMNotificationMarkReadView.as_view(), name='crm-notifications-mark-read'),
     path('crm/projects/', CRMProjectListView.as_view(), name='crm-projects-list'),
     path('crm/projects/team/', CRMProjectTeamOptionsView.as_view(), name='crm-projects-team'),
