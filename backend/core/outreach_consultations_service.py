@@ -160,7 +160,8 @@ def process_calcom_webhook(payload, event_id='', actor='cal.com_webhook'):
     start_utc = _parse_utc(data.get('startTime') or data.get('start_at'), inv_tz) or timezone.now()
     end_utc = _parse_utc(data.get('endTime') or data.get('end_at'), inv_tz) or (start_utc + timedelta(minutes=30))
     event_type = sanitize_text(data.get('title') or data.get('type') or 'Consultation', 160)
-    meeting_url = str(data.get('metadata', {}).get('videoCallUrl') or data.get('meeting_url') or '')[:255]
+    meeting_url_raw = str(data.get('metadata', {}).get('videoCallUrl') or data.get('meeting_url') or '').strip()[:255]
+    meeting_url = meeting_url_raw if meeting_url_raw.lower().startswith(('https://', 'http://')) else ''
 
     with transaction.atomic():
         cons = Consultation.objects.select_for_update().filter(provider='cal.com', provider_booking_id=booking_id).first()
@@ -251,3 +252,4 @@ def process_calcom_webhook(payload, event_id='', actor='cal.com_webhook'):
         metadata={'consultation_id': cons.id, 'status': target_status},
     )
     return {'duplicate': False, 'ignored_out_of_order': False, 'consultation': cons}
+

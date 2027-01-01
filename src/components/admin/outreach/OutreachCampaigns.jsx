@@ -219,7 +219,20 @@ export default function OutreachCampaigns({ onNavigateTab, crmProfile, showToast
                 </thead>
                 <tbody className="divide-y divide-white/[0.06]">
                   {campaigns.map((c) => (
-                    <tr key={c.id} onClick={() => openCampaign(c.id)} className="hover:bg-white/[0.03] cursor-pointer">
+                    <tr
+                      key={c.id}
+                      tabIndex={0}
+                      role="button"
+                      aria-label={`Open campaign ${c.name}`}
+                      onClick={() => openCampaign(c.id)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          openCampaign(c.id);
+                        }
+                      }}
+                      className="hover:bg-white/[0.03] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#2DD8C9] cursor-pointer"
+                    >
                       <td className="py-3 px-4">
                         <p className="text-white font-semibold">{c.name}</p>
                         <p className="text-[11px] text-slate-400 truncate max-w-[240px]">{c.objective || '—'}</p>
@@ -431,3 +444,4 @@ export default function OutreachCampaigns({ onNavigateTab, crmProfile, showToast
     </CRMLayout>
   );
 }
+

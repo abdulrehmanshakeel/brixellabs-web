@@ -401,6 +401,18 @@ def send_outbox_message(
                     msg.save()
                     blocked_err = f"Prospect delivery is blocked ({prospect.stage})."
 
+            if not blocked_err and msg.campaign_id:
+                from .models import OutreachCampaign
+                camp = OutreachCampaign.objects.select_for_update().filter(pk=msg.campaign_id).first()
+                if camp and (camp.kill_switch_active or camp.status in ('Paused', 'Stopped', 'Archived')):
+                    reason = 'Campaign kill switch is ACTIVE' if camp.kill_switch_active else f"Campaign is '{camp.status}'"
+                    msg.delivery_status = 'suppressed'
+                    msg.failure_type = 'suppressed'
+                    msg.status_evidence = f'Send blocked at dispatch: {reason}.'
+                    _append_attempt(msg, {'outcome': 'blocked_campaign', 'reason': reason, 'actor': actor})
+                    msg.save()
+                    blocked_err = f'{reason}. Live send halted at dispatch time.'
+
             if not blocked_err:
                 # 3. Require explicit confirmation before any real send
                 if not confirm_real_send:

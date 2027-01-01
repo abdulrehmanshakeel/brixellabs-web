@@ -311,6 +311,7 @@ REST_FRAMEWORK = {
         'user': '300/min',
         'inquiry_create': '10/hour',
         'newsletter': '5/hour',
+        'privacy_request': '10/hour',
         'auth_login': '5/min',
         'crash_report': '60/min',
         'crm_email_send': os.environ.get('CRM_EMAIL_SEND_THROTTLE', '20/hour'),

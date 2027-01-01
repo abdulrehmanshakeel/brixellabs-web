@@ -1354,9 +1354,11 @@ class CacheMetricsView(APIView):
 class DataDeletionRequestView(APIView):
     """
     GDPR (Article 17) & CCPA compliant self-service data erasure endpoint.
-    Permanently erases subscriber records and anonymizes client inquiries.
+    Permanently erases subscriber records, anonymizes client inquiries and Outreach prospects,
+    and records a minimal gdpr_erasure suppression entry to prevent future re-contact.
     """
     permission_classes = [permissions.AllowAny]
+    throttle_scope = 'privacy_request'
 
     def post(self, request):
         import re
@@ -1382,13 +1384,40 @@ class DataDeletionRequestView(APIView):
             project_brief='[Anonymized and wiped pursuant to GDPR Art. 17 / CCPA user request]'
         )
         
+        # 2b. Anonymize matching Outreach prospects and add persistent gdpr_erasure suppression
+        from .models import OutreachProspect, OutreachSuppression
+        matching_prospects = OutreachProspect.objects.filter(email_normalized=email)
+        prospects_count = matching_prospects.count()
+        matching_prospects.update(
+            first_name='',
+            last_name='',
+            full_name='[Redacted per GDPR Erasure Request]',
+            role_title='',
+            phone='',
+            linkedin_url='',
+            notes='',
+            stage='Unsubscribed',
+            delivery_blocked=True,
+            delivery_blocked_reason='GDPR/CCPA erasure request',
+            is_archived=True,
+        )
+        OutreachSuppression.objects.update_or_create(
+            email_normalized=email,
+            defaults={
+                'reason': 'gdpr_erasure',
+                'source': 'Self-Service Privacy Portal',
+                'is_active': True,
+                'notes': 'Retained minimally to prevent future outreach contact.',
+            },
+        )
+
         import uuid
         reference_id = f"DEL-{uuid.uuid4().hex[:8].upper()}"
         
         # 3. Create persistent compliance audit log
         AuditLog.objects.create(
             action="GDPR Data Erasure Request Executed",
-            details=f"Processed deletion for email '{email}' (Ref: {reference_id}). Removed {deleted_subs} subscriptions and anonymized {inquiries_count} inquiry records.",
+            details=f"Processed deletion for email '{email}' (Ref: {reference_id}). Removed {deleted_subs} subscriptions, anonymized {inquiries_count} inquiry and {prospects_count} outreach prospect records, and added suppression.",
             user="Self-Service Privacy Portal",
             ip_address=request.META.get('REMOTE_ADDR')
         )
@@ -1406,6 +1435,7 @@ class UnsubscribeView(APIView):
     CAN-SPAM & GDPR compliant one-click email unsubscribe handler.
     """
     permission_classes = [permissions.AllowAny]
+    throttle_scope = 'privacy_request'
 
     def post(self, request):
         import re
