@@ -356,7 +356,7 @@ class CRMLeadListView(APIView):
 
     def get(self, request):
         today = timezone.localdate()
-        qs = CRMLead.objects.select_related('source_inquiry', 'owner').annotate(
+        qs = CRMLead.objects.select_related('source_inquiry', 'owner', 'converted_client').annotate(
             _activity_count=Count('activities')
         )
         params = request.query_params
