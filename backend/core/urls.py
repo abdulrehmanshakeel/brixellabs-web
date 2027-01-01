@@ -177,6 +177,10 @@ from .outreach_consultations_views import (
     ConsultationDetailView,
     ConsultationListView,
 )
+from .outreach_reports_views import (
+    OutreachReportsExportCSVView,
+    OutreachReportsView,
+)
 from .outreach_templates_views import (
     OutreachABTestAssignView,
     OutreachABTestListView,
@@ -386,6 +390,8 @@ urlpatterns = [
     path('crm/outreach/timeline/', OutreachTimelineView.as_view(), name='outreach-timeline'),
     path('crm/outreach/consultations/', ConsultationListView.as_view(), name='outreach-consultations-list'),
     path('crm/outreach/consultations/<str:consultation_id>/', ConsultationDetailView.as_view(), name='outreach-consultations-detail'),
+    path('crm/outreach/reports/', OutreachReportsView.as_view(), name='outreach-reports'),
+    path('crm/outreach/reports/export/', OutreachReportsExportCSVView.as_view(), name='outreach-reports-export'),
     path('webhooks/calcom/', CalcomWebhookView.as_view(), name='webhook-calcom'),
     path('crm/outreach/sections/<slug:section>/', OutreachSectionView.as_view(), name='outreach-section'),
 

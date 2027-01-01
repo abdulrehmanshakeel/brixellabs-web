@@ -1511,6 +1511,52 @@ class ApiClient {
   async logOutreachChannelActivity(payload) {
     return this.request('/crm/outreach/timeline/', { method: 'POST', body: payload });
   }
+
+  // --- Outreach Reports & Analytics (Verified DB aggregates, zero demo values) ---
+  async getOutreachReports(params = {}) {
+    const qs = new URLSearchParams();
+    Object.entries(params).forEach(([k, v]) => {
+      if (v !== undefined && v !== null && v !== '') qs.set(k, String(v));
+    });
+    const suffix = qs.toString() ? `?${qs.toString()}` : '';
+    return this.request(`/crm/outreach/reports/${suffix}`, { method: 'GET' });
+  }
+
+  async exportOutreachReportsCsv(params = {}) {
+    const qs = new URLSearchParams();
+    Object.entries(params).forEach(([k, v]) => {
+      if (v !== undefined && v !== null && v !== '') qs.set(k, String(v));
+    });
+    const suffix = qs.toString() ? `?${qs.toString()}` : '';
+    try {
+      const resp = await fetch(`${this.baseUrl}/crm/outreach/reports/export/${suffix}`, {
+        method: 'GET',
+        headers: this.getHeaders({ includeJsonContentType: false }),
+      });
+      if (!resp.ok) {
+        let msg = 'Could not export outreach report CSV.';
+        try {
+          const data = await resp.json();
+          msg = data?.detail || data?.error || msg;
+        } catch {
+          // ignore non-json body
+        }
+        return { ok: false, status: resp.status, error: msg };
+      }
+      const blob = await resp.blob();
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `BrixelLabs_Outreach_Report_${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      window.URL.revokeObjectURL(url);
+      return { ok: true, status: 200 };
+    } catch (error) {
+      return { ok: false, networkError: true, error: error.message };
+    }
+  }
 }
 
 export const apiClient = new ApiClient();
