@@ -1363,6 +1363,61 @@ class ApiClient {
     const body = testMode === null ? {} : { test_mode: testMode };
     return this.request(`/crm/outreach/outbox/${encodeURIComponent(messageId)}/retry/`, { method: 'POST', body });
   }
+
+  async getOutreachCampaigns(statusFilter = 'all') {
+    const suffix = statusFilter && statusFilter !== 'all' ? `?status=${encodeURIComponent(statusFilter)}` : '';
+    return this.request(`/crm/outreach/campaigns/${suffix}`, { method: 'GET' });
+  }
+
+  async getOutreachCampaignDetail(id) {
+    return this.request(`/crm/outreach/campaigns/${encodeURIComponent(id)}/`, { method: 'GET' });
+  }
+
+  async createOutreachCampaign(payload) {
+    return this.request('/crm/outreach/campaigns/', { method: 'POST', body: payload });
+  }
+
+  async updateOutreachCampaign(id, payload) {
+    return this.request(`/crm/outreach/campaigns/${encodeURIComponent(id)}/`, { method: 'PATCH', body: payload });
+  }
+
+  async previewOutreachCampaign(id) {
+    return this.request(`/crm/outreach/campaigns/${encodeURIComponent(id)}/preview/`, { method: 'GET' });
+  }
+
+  async syncOutreachCampaignMembers(id) {
+    return this.request(`/crm/outreach/campaigns/${encodeURIComponent(id)}/members/`, { method: 'POST' });
+  }
+
+  async uploadCampaignAudienceCSV(id, file, addToCampaign = false) {
+    const fd = new FormData();
+    fd.append('file', file);
+    fd.append('add_to_campaign', String(addToCampaign));
+    try {
+      const token = this.getAuthToken();
+      const resp = await fetch(`${this.baseUrl}/crm/outreach/campaigns/${encodeURIComponent(id)}/audience-csv/`, {
+        method: 'POST',
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+        body: fd,
+      });
+      const data = await resp.json();
+      if (!resp.ok) return { ok: false, status: resp.status, error: data.detail || 'CSV upload failed', data };
+      return { ok: true, status: resp.status, data };
+    } catch (error) {
+      return { ok: false, networkError: true, error: error.message };
+    }
+  }
+
+  async campaignAction(id, action, payload = {}) {
+    return this.request(`/crm/outreach/campaigns/${encodeURIComponent(id)}/${action}/`, {
+      method: 'POST',
+      body: payload,
+    });
+  }
+
+  async getOutreachCampaignReport(id) {
+    return this.request(`/crm/outreach/campaigns/${encodeURIComponent(id)}/report/`, { method: 'GET' });
+  }
 }
 
 export const apiClient = new ApiClient();

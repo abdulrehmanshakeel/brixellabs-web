@@ -132,6 +132,19 @@ from .outreach_inbox_views import (
     OutreachInboxThreadReplyView,
     OutreachInboxThreadResolveView,
 )
+from .outreach_campaigns_views import (
+    OutreachCampaignApproveView,
+    OutreachCampaignCSVView,
+    OutreachCampaignDetailView,
+    OutreachCampaignKillSwitchView,
+    OutreachCampaignLaunchView,
+    OutreachCampaignLifecycleView,
+    OutreachCampaignListView,
+    OutreachCampaignMembersSyncView,
+    OutreachCampaignPreviewView,
+    OutreachCampaignReportView,
+    OutreachCampaignTestSendView,
+)
 from .outreach_outbox_views import (
     OutreachOutboxCancelView,
     OutreachOutboxDetailView,
@@ -288,6 +301,20 @@ urlpatterns = [
     path('crm/outreach/outbox/<str:message_id>/retry/', OutreachOutboxRetryView.as_view(), name='outreach-outbox-retry'),
     path('crm/outreach/outbox/<str:message_id>/reconcile/', OutreachOutboxReconcileView.as_view(), name='outreach-outbox-reconcile'),
     path('crm/outreach/outbox/<str:message_id>/', OutreachOutboxDetailView.as_view(), name='outreach-outbox-detail'),
+    path('crm/outreach/campaigns/', OutreachCampaignListView.as_view(), name='outreach-campaigns-list'),
+    path('crm/outreach/campaigns/<str:campaign_id>/preview/', OutreachCampaignPreviewView.as_view(), name='outreach-campaigns-preview'),
+    path('crm/outreach/campaigns/<str:campaign_id>/audience-csv/', OutreachCampaignCSVView.as_view(), name='outreach-campaigns-csv'),
+    path('crm/outreach/campaigns/<str:campaign_id>/members/', OutreachCampaignMembersSyncView.as_view(), name='outreach-campaigns-members'),
+    path('crm/outreach/campaigns/<str:campaign_id>/test-send/', OutreachCampaignTestSendView.as_view(), name='outreach-campaigns-test-send'),
+    path('crm/outreach/campaigns/<str:campaign_id>/approve/', OutreachCampaignApproveView.as_view(), name='outreach-campaigns-approve'),
+    path('crm/outreach/campaigns/<str:campaign_id>/launch/', OutreachCampaignLaunchView.as_view(), name='outreach-campaigns-launch'),
+    path('crm/outreach/campaigns/<str:campaign_id>/pause/', OutreachCampaignLifecycleView.as_view(lifecycle_action='pause'), name='outreach-campaigns-pause'),
+    path('crm/outreach/campaigns/<str:campaign_id>/resume/', OutreachCampaignLifecycleView.as_view(lifecycle_action='resume'), name='outreach-campaigns-resume'),
+    path('crm/outreach/campaigns/<str:campaign_id>/stop/', OutreachCampaignLifecycleView.as_view(lifecycle_action='stop'), name='outreach-campaigns-stop'),
+    path('crm/outreach/campaigns/<str:campaign_id>/archive/', OutreachCampaignLifecycleView.as_view(lifecycle_action='archive'), name='outreach-campaigns-archive'),
+    path('crm/outreach/campaigns/<str:campaign_id>/kill-switch/', OutreachCampaignKillSwitchView.as_view(), name='outreach-campaigns-kill-switch'),
+    path('crm/outreach/campaigns/<str:campaign_id>/report/', OutreachCampaignReportView.as_view(), name='outreach-campaigns-report'),
+    path('crm/outreach/campaigns/<str:campaign_id>/', OutreachCampaignDetailView.as_view(), name='outreach-campaigns-detail'),
     path('crm/outreach/sections/<slug:section>/', OutreachSectionView.as_view(), name='outreach-section'),
 
     # High-Performance Cache Diagnostics

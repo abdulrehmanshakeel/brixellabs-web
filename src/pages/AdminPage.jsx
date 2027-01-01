@@ -27,6 +27,7 @@ import CRMSettings from '../components/admin/crm/CRMSettings';
 import CRMSectionFoundation from '../components/admin/crm/CRMSectionFoundation';
 import OutreachOverview from '../components/admin/outreach/OutreachOverview';
 import OutreachProspects from '../components/admin/outreach/OutreachProspects';
+import OutreachCampaigns from '../components/admin/outreach/OutreachCampaigns';
 import OutreachInbox from '../components/admin/outreach/OutreachInbox';
 import OutreachOutbox from '../components/admin/outreach/OutreachOutbox';
 import OutreachSettings from '../components/admin/outreach/OutreachSettings';
@@ -413,6 +414,14 @@ export default function AdminPage() {
             />
           )}
 
+          {activeTab.startsWith(OUTREACH_TAB_PREFIX) && activeTab === 'outreach:campaigns' && (
+            <OutreachCampaigns
+              onNavigateTab={setActiveTab}
+              crmProfile={crmProfile}
+              showToast={showToast}
+            />
+          )}
+
           {activeTab.startsWith(OUTREACH_TAB_PREFIX) && activeTab === 'outreach:inbox' && (
             <OutreachInbox
               onNavigateTab={setActiveTab}
@@ -437,7 +446,7 @@ export default function AdminPage() {
             />
           )}
 
-          {activeTab.startsWith(OUTREACH_TAB_PREFIX) && activeTab !== 'outreach:overview' && activeTab !== 'outreach:prospects' && activeTab !== 'outreach:inbox' && activeTab !== 'outreach:outbox' && activeTab !== 'outreach:settings' && (
+          {activeTab.startsWith(OUTREACH_TAB_PREFIX) && activeTab !== 'outreach:overview' && activeTab !== 'outreach:prospects' && activeTab !== 'outreach:campaigns' && activeTab !== 'outreach:inbox' && activeTab !== 'outreach:outbox' && activeTab !== 'outreach:settings' && (
             <OutreachSectionView
               sectionSlug={activeTab.slice(OUTREACH_TAB_PREFIX.length)}
               onNavigateTab={setActiveTab}

@@ -1627,17 +1627,32 @@ class OutreachCampaign(models.Model):
     """Outreach campaign container with safe sending limits, window, and stop rules."""
     STATUS_CHOICES = [
         ('Draft', 'Draft'),
+        ('Pending Approval', 'Pending Approval'),
+        ('Approved', 'Approved'),
         ('Active', 'Active'),
         ('Paused', 'Paused'),
+        ('Stopped', 'Stopped'),
         ('Completed', 'Completed'),
         ('Archived', 'Archived'),
     ]
 
     id = models.CharField(max_length=64, primary_key=True, editable=False)
     name = models.CharField(max_length=160, db_index=True)
+    objective = models.CharField(max_length=255, blank=True, default='')
     description = models.TextField(blank=True, default='')
     status = models.CharField(max_length=24, choices=STATUS_CHOICES, default='Draft', db_index=True)
+    audience_filters = models.JSONField(default=dict, blank=True)
+    email_template = models.ForeignKey(
+        CRMEmailTemplate,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='outreach_campaigns',
+    )
+    subject_template = models.CharField(max_length=255, blank=True, default='')
+    body_template = models.TextField(blank=True, default='')
     daily_send_cap = models.PositiveIntegerField(default=25)
+    per_account_rate_per_hour = models.PositiveIntegerField(default=15)
     min_gap_seconds = models.PositiveIntegerField(default=60)
     send_window_start = models.PositiveSmallIntegerField(default=9)
     send_window_end = models.PositiveSmallIntegerField(default=18)
@@ -1645,9 +1660,18 @@ class OutreachCampaign(models.Model):
     sending_days = models.JSONField(default=list, blank=True)
     sender_name = models.CharField(max_length=128, blank=True, default='')
     sender_email = models.EmailField(blank=True, default='')
+    track_opens = models.BooleanField(default=False)
+    track_clicks = models.BooleanField(default=False)
     stop_on_reply = models.BooleanField(default=True)
     stop_on_bounce = models.BooleanField(default=True)
     require_manual_approval = models.BooleanField(default=True)
+    kill_switch_active = models.BooleanField(default=False, db_index=True)
+    approved_by = models.CharField(max_length=128, blank=True, default='')
+    approved_at = models.DateTimeField(null=True, blank=True)
+    production_approval_note = models.CharField(max_length=255, blank=True, default='')
+    paused_at = models.DateTimeField(null=True, blank=True)
+    stopped_by = models.CharField(max_length=128, blank=True, default='')
+    stopped_at = models.DateTimeField(null=True, blank=True)
     owner = models.ForeignKey(
         'auth.User',
         on_delete=models.SET_NULL,
