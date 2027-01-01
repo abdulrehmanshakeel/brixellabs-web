@@ -166,6 +166,10 @@ from .outreach_ai_views import (
     OutreachAIConfigView,
     OutreachAIRunView,
 )
+from .outreach_channels_views import (
+    OutreachChannelStatusView,
+    OutreachTimelineView,
+)
 from .outreach_templates_views import (
     OutreachABTestAssignView,
     OutreachABTestListView,
@@ -369,6 +373,8 @@ urlpatterns = [
     path('crm/outreach/ab-tests/<str:test_id>/assign/', OutreachABTestAssignView.as_view(), name='outreach-ab-tests-assign'),
     path('crm/outreach/ai/', OutreachAIConfigView.as_view(), name='outreach-ai-config'),
     path('crm/outreach/ai/run/', OutreachAIRunView.as_view(), name='outreach-ai-run'),
+    path('crm/outreach/channels/status/', OutreachChannelStatusView.as_view(), name='outreach-channels-status'),
+    path('crm/outreach/timeline/', OutreachTimelineView.as_view(), name='outreach-timeline'),
     path('crm/outreach/sections/<slug:section>/', OutreachSectionView.as_view(), name='outreach-section'),
 
     # High-Performance Cache Diagnostics

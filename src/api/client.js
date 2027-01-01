@@ -1498,6 +1498,19 @@ class ApiClient {
   async runOutreachAITask(payload) {
     return this.request('/crm/outreach/ai/run/', { method: 'POST', body: payload });
   }
+
+  async getOutreachTimeline(params = {}) {
+    const qs = new URLSearchParams();
+    Object.entries(params).forEach(([k, v]) => {
+      if (v !== undefined && v !== null && v !== '') qs.set(k, String(v));
+    });
+    const suffix = qs.toString() ? `?${qs.toString()}` : '';
+    return this.request(`/crm/outreach/timeline/${suffix}`, { method: 'GET' });
+  }
+
+  async logOutreachChannelActivity(payload) {
+    return this.request('/crm/outreach/timeline/', { method: 'POST', body: payload });
+  }
 }
 
 export const apiClient = new ApiClient();

@@ -2705,4 +2705,69 @@ class OutreachABAssignment(models.Model):
         super().save(*args, **kwargs)
 
 
+class OutreachChannelActivity(models.Model):
+    """Unified manual & provider-adapter activity ledger for LinkedIn, WhatsApp, SMS, and Calls."""
+    CHANNEL_CHOICES = [
+        ('email', 'Email'),
+        ('linkedin', 'LinkedIn'),
+        ('whatsapp', 'WhatsApp'),
+        ('sms', 'SMS'),
+        ('call', 'Call'),
+    ]
+    MODE_CHOICES = [
+        ('manual', 'Manual'),
+        ('api', 'Official API'),
+    ]
+    DIRECTION_CHOICES = [
+        ('outbound', 'Outbound'),
+        ('inbound', 'Inbound'),
+        ('internal', 'Internal Reminder'),
+    ]
+    STATUS_CHOICES = [
+        ('logged', 'Logged'),
+        ('reminder', 'Reminder'),
+        ('not_configured', 'Not Configured'),
+        ('blocked_opt_out', 'Blocked (Opt-Out)'),
+        ('blocked_consent', 'Blocked (No Consent)'),
+        ('blocked_policy', 'Blocked (Policy)'),
+        ('queued', 'Queued'),
+        ('sent', 'Sent'),
+        ('completed', 'Completed'),
+        ('failed', 'Failed'),
+    ]
+
+    id = models.CharField(max_length=64, primary_key=True, editable=False)
+    prospect = models.ForeignKey(OutreachProspect, on_delete=models.SET_NULL, null=True, blank=True, related_name='channel_activities')
+    campaign = models.ForeignKey(OutreachCampaign, on_delete=models.SET_NULL, null=True, blank=True, related_name='channel_activities')
+    channel = models.CharField(max_length=16, choices=CHANNEL_CHOICES, db_index=True)
+    mode = models.CharField(max_length=16, choices=MODE_CHOICES, default='manual')
+    direction = models.CharField(max_length=16, choices=DIRECTION_CHOICES, default='outbound')
+    status = models.CharField(max_length=24, choices=STATUS_CHOICES, default='logged', db_index=True)
+    owner = models.ForeignKey('auth.User', on_delete=models.SET_NULL, null=True, blank=True, related_name='outreach_channel_activities')
+    summary = models.CharField(max_length=255)
+    notes = models.TextField(blank=True, default='')
+    external_url = models.CharField(max_length=255, blank=True, default='')
+    template_name = models.CharField(max_length=128, blank=True, default='')
+    provider = models.CharField(max_length=32, default='manual')
+    provider_ref = models.CharField(max_length=180, blank=True, default='')
+    occurred_at = models.DateTimeField(db_index=True)
+    created_by = models.CharField(max_length=128, default='System')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-occurred_at', '-created_at']
+        indexes = [
+            Index(fields=['channel', 'occurred_at']),
+            Index(fields=['prospect', 'occurred_at']),
+        ]
+
+    def save(self, *args, **kwargs):
+        if not self.id:
+            self.id = f"och-{uuid.uuid4().hex[:10]}"
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return f"[{self.channel}/{self.status}] {self.summary[:40]}"
+
+
 

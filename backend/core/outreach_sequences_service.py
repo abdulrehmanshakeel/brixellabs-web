@@ -490,7 +490,7 @@ def execute_enrollment_step(enrollment_id, actor='Worker', sender_adapter=None, 
                 assignee=seq.owner,
                 outreach_prospect=prospect,
                 outreach_campaign=seq.campaign,
-                created_by=actor,
+                created_by=seq.owner,
             )
             outcome, detail = 'executed', f"Created task '{title}'."
 
