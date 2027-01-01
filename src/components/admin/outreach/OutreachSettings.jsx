@@ -9,6 +9,7 @@ import {
   Unplug,
   XCircle,
 } from 'lucide-react';
+import OutreachPolicySections from './OutreachPolicySections';
 import { apiClient } from '../../../api/client';
 import { CRMLayout } from '../crm/CRMLayout';
 import {
@@ -299,6 +300,9 @@ export default function OutreachSettings({ onNavigateTab, crmProfile, showToast 
           </div>
         </section>
 
+        {/* Global Policy, Rate Caps, DNS Checklist, Webhook Health & Retention */}
+        <OutreachPolicySections showToast={showToast} />
+
         {/* Global Suppression List */}
         <section className="rounded-2xl border border-white/10 bg-[#0A1E2B] p-5 space-y-3 text-xs">
           <h3 className="text-sm font-semibold text-white inline-flex items-center gap-2">
@@ -355,3 +359,4 @@ export default function OutreachSettings({ onNavigateTab, crmProfile, showToast 
     </CRMLayout>
   );
 }
+

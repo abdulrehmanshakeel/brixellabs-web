@@ -17,6 +17,7 @@ from .outreach_reports_service import (
     build_outreach_reports_csv,
     parse_report_filters,
 )
+from .outreach_settings_service import get_allowed_export_roles
 from .outreach_utils import record_outreach_audit
 
 
@@ -44,9 +45,10 @@ class OutreachReportsExportCSVView(APIView):
 
     def get(self, request):
         role = resolve_crm_role(request.user)
-        if role not in ('admin', 'sales'):
+        allowed_roles = get_allowed_export_roles()
+        if role not in allowed_roles:
             return Response(
-                {'detail': 'Only CRM Admin and Sales accounts may export Outreach reports.'},
+                {'detail': 'Your role is not authorized to export Outreach reports under current Outreach Settings.'},
                 status=status.HTTP_403_FORBIDDEN,
             )
 

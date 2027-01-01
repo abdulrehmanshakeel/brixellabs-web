@@ -640,6 +640,8 @@ def build_outreach_report(filters, role='admin'):
     )
 
     delivery_attempts_den = total_sent + bounced + failed
+    from .outreach_settings_service import get_allowed_export_roles
+    allowed_export_roles = get_allowed_export_roles()
 
     return {
         'role': role,
@@ -728,7 +730,7 @@ def build_outreach_report(filters, role='admin'):
         },
         'definitions': METRIC_DEFINITIONS,
         'visibility': {
-            'export_csv': role in ('admin', 'sales'),
+            'export_csv': role in allowed_export_roles,
         },
     }
 

@@ -1215,6 +1215,18 @@ class ApiClient {
     return this.request('/crm/outreach/suppressions/', { method: 'POST', body: payload });
   }
 
+  async getOutreachSettings() {
+    return this.request('/crm/outreach/settings/', { method: 'GET' });
+  }
+
+  async saveOutreachSettings(payload) {
+    return this.request('/crm/outreach/settings/', { method: 'PATCH', body: payload });
+  }
+
+  async checkOutreachDNSAuth(payload) {
+    return this.request('/crm/outreach/settings/check-dns/', { method: 'POST', body: payload });
+  }
+
   async getOutreachInbox(params = {}) {
     const qs = new URLSearchParams();
     Object.entries(params).forEach(([k, v]) => {

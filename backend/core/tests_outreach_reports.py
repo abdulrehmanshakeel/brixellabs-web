@@ -386,8 +386,8 @@ class OutreachReportsTests(APITestCase):
         OutreachEmailMessage.objects.bulk_create(msgs)
 
         self.client.force_authenticate(user=self.admin)
-        # Constant 18 SQL queries even with 150 prospects, 150 threads, and 150 messages (zero N+1)
-        with self.assertNumQueries(18):
+        # Constant 19 SQL queries even with 150 prospects, 150 threads, and 150 messages (zero N+1)
+        with self.assertNumQueries(19):
             r = self.client.get('/api/crm/outreach/reports/')
         self.assertEqual(r.status_code, 200)
         m = r.data['metrics']
