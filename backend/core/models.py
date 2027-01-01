@@ -2023,16 +2023,31 @@ class OutreachEmailMessage(models.Model):
     ]
 
     DELIVERY_STATUS_CHOICES = [
+        ('draft', 'Draft'),
+        ('scheduled', 'Scheduled'),
+        ('sending', 'Sending'),
         ('queued', 'Queued'),
         ('accepted', 'Accepted by Provider'),
         ('delivered', 'Delivered'),
         ('opened', 'Opened'),
         ('replied', 'Replied'),
-        ('bounced', 'Bounced'),
+        ('soft_bounced', 'Soft Bounced (Temporary)'),
+        ('bounced', 'Bounced (Hard)'),
         ('complained', 'Spam Complaint'),
         ('failed', 'Failed'),
+        ('cancelled', 'Cancelled'),
         ('suppressed', 'Suppressed'),
         ('not_configured', 'Not Configured'),
+    ]
+
+    FAILURE_TYPE_CHOICES = [
+        ('none', 'None'),
+        ('temporary', 'Temporary Failure'),
+        ('hard_bounce', 'Hard Bounce'),
+        ('suppressed', 'Suppressed / DNC'),
+        ('invalid_address', 'Invalid Address'),
+        ('permanent', 'Permanent Failure'),
+        ('not_configured', 'Provider Not Configured'),
     ]
 
     id = models.CharField(max_length=64, primary_key=True, editable=False)
@@ -2102,6 +2117,20 @@ class OutreachEmailMessage(models.Model):
     idempotency_key = models.CharField(max_length=180, null=True, blank=True, unique=True)
     sent_at = models.DateTimeField(null=True, blank=True, db_index=True)
     received_at = models.DateTimeField(null=True, blank=True, db_index=True)
+    scheduled_for = models.DateTimeField(null=True, blank=True, db_index=True)
+    schedule_timezone = models.CharField(max_length=64, blank=True, default='Asia/Karachi')
+    failure_type = models.CharField(max_length=24, choices=FAILURE_TYPE_CHOICES, default='none', db_index=True)
+    retry_count = models.PositiveSmallIntegerField(default=0)
+    max_retries = models.PositiveSmallIntegerField(default=3)
+    test_mode = models.BooleanField(default=False, db_index=True)
+    original_recipient_email = models.CharField(max_length=255, blank=True, default='')
+    approved_by = models.CharField(max_length=128, blank=True, default='')
+    approved_at = models.DateTimeField(null=True, blank=True)
+    cancelled_by = models.CharField(max_length=128, blank=True, default='')
+    cancelled_at = models.DateTimeField(null=True, blank=True)
+    provider_status_raw = models.CharField(max_length=128, blank=True, default='')
+    last_reconciled_at = models.DateTimeField(null=True, blank=True)
+    send_attempts = models.JSONField(default=list, blank=True)
     created_by = models.CharField(max_length=128, default='System')
     created_at = models.DateTimeField(auto_now_add=True, db_index=True)
 
@@ -2111,6 +2140,7 @@ class OutreachEmailMessage(models.Model):
         verbose_name_plural = 'Outreach Email Messages'
         indexes = [
             Index(fields=['direction', 'delivery_status', 'created_at']),
+            Index(fields=['direction', 'delivery_status', 'scheduled_for']),
             Index(fields=['recipient_email_normalized', 'created_at']),
             Index(fields=['campaign', 'delivery_status']),
         ]

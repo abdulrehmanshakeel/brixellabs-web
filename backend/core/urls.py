@@ -132,6 +132,16 @@ from .outreach_inbox_views import (
     OutreachInboxThreadReplyView,
     OutreachInboxThreadResolveView,
 )
+from .outreach_outbox_views import (
+    OutreachOutboxCancelView,
+    OutreachOutboxDetailView,
+    OutreachOutboxListView,
+    OutreachOutboxProcessDueView,
+    OutreachOutboxReconcileView,
+    OutreachOutboxRetryView,
+    OutreachOutboxScheduleView,
+    OutreachOutboxSendView,
+)
 from .outreach_stages_views import (
     OutreachProspectFirstOutreachView,
     OutreachProspectQualifyAndLinkLeadView,
@@ -270,6 +280,14 @@ urlpatterns = [
     path('crm/outreach/inbox/<str:thread_id>/reply/', OutreachInboxThreadReplyView.as_view(), name='outreach-inbox-reply'),
     path('crm/outreach/inbox/<str:thread_id>/forward/', OutreachInboxThreadForwardView.as_view(), name='outreach-inbox-forward'),
     path('crm/outreach/inbox/<str:thread_id>/', OutreachInboxThreadDetailView.as_view(), name='outreach-inbox-detail'),
+    path('crm/outreach/outbox/', OutreachOutboxListView.as_view(), name='outreach-outbox-list'),
+    path('crm/outreach/outbox/process-due/', OutreachOutboxProcessDueView.as_view(), name='outreach-outbox-process-due'),
+    path('crm/outreach/outbox/<str:message_id>/schedule/', OutreachOutboxScheduleView.as_view(), name='outreach-outbox-schedule'),
+    path('crm/outreach/outbox/<str:message_id>/cancel/', OutreachOutboxCancelView.as_view(), name='outreach-outbox-cancel'),
+    path('crm/outreach/outbox/<str:message_id>/send/', OutreachOutboxSendView.as_view(), name='outreach-outbox-send'),
+    path('crm/outreach/outbox/<str:message_id>/retry/', OutreachOutboxRetryView.as_view(), name='outreach-outbox-retry'),
+    path('crm/outreach/outbox/<str:message_id>/reconcile/', OutreachOutboxReconcileView.as_view(), name='outreach-outbox-reconcile'),
+    path('crm/outreach/outbox/<str:message_id>/', OutreachOutboxDetailView.as_view(), name='outreach-outbox-detail'),
     path('crm/outreach/sections/<slug:section>/', OutreachSectionView.as_view(), name='outreach-section'),
 
     # High-Performance Cache Diagnostics

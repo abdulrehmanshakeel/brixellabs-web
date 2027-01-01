@@ -1325,6 +1325,44 @@ class ApiClient {
       body: { service },
     });
   }
+
+  async getOutreachOutbox(params = {}) {
+    const qs = new URLSearchParams();
+    Object.entries(params).forEach(([k, v]) => {
+      if (v !== undefined && v !== null && v !== '') qs.set(k, String(v));
+    });
+    const suffix = qs.toString() ? `?${qs.toString()}` : '';
+    return this.request(`/crm/outreach/outbox/${suffix}`, { method: 'GET' });
+  }
+
+  async getOutreachOutboxDetail(messageId) {
+    return this.request(`/crm/outreach/outbox/${encodeURIComponent(messageId)}/`, { method: 'GET' });
+  }
+
+  async createOutreachDraft(payload) {
+    return this.request('/crm/outreach/outbox/', { method: 'POST', body: payload });
+  }
+
+  async updateOutreachDraft(messageId, payload) {
+    return this.request(`/crm/outreach/outbox/${encodeURIComponent(messageId)}/`, { method: 'PATCH', body: payload });
+  }
+
+  async scheduleOutreachMessage(messageId, payload) {
+    return this.request(`/crm/outreach/outbox/${encodeURIComponent(messageId)}/schedule/`, { method: 'POST', body: payload });
+  }
+
+  async cancelOutreachMessage(messageId, reason = '') {
+    return this.request(`/crm/outreach/outbox/${encodeURIComponent(messageId)}/cancel/`, { method: 'POST', body: { reason } });
+  }
+
+  async sendOutreachMessage(messageId, payload) {
+    return this.request(`/crm/outreach/outbox/${encodeURIComponent(messageId)}/send/`, { method: 'POST', body: payload });
+  }
+
+  async retryOutreachMessage(messageId, testMode = null) {
+    const body = testMode === null ? {} : { test_mode: testMode };
+    return this.request(`/crm/outreach/outbox/${encodeURIComponent(messageId)}/retry/`, { method: 'POST', body });
+  }
 }
 
 export const apiClient = new ApiClient();
