@@ -1029,12 +1029,15 @@ class CustomAuthLoginView(APIView):
             # Check if Two-Factor Authentication (2FA) is enabled for this admin
             has_2fa = hasattr(user, 'two_factor') and user.two_factor.is_enabled
             if has_2fa:
-                # Issue short-lived temporary token exclusively for the 2FA verification step
+                # Issue short-lived (5 min) temporary token exclusively for the 2FA verification step
+                from datetime import timedelta
                 temp_token = RefreshToken.for_user(user)
-                temp_token['2fa_pending'] = True
+                temp_access = temp_token.access_token
+                temp_access['2fa_pending'] = True
+                temp_access.set_exp(lifetime=timedelta(minutes=5))
                 return Response({
                     'requires_2fa': True,
-                    'temp_token': str(temp_token.access_token),
+                    'temp_token': str(temp_access),
                     'user': {
                         'id': user.id,
                         'username': user.username,
@@ -1175,13 +1178,14 @@ class TwoFactorVerifyView(APIView):
     against the temporary pre-auth JWT token.
     """
     permission_classes = [permissions.AllowAny]
+    throttle_scope = 'auth_login'
 
     def post(self, request):
         from rest_framework_simplejwt.tokens import AccessToken
         from django.contrib.auth.models import User
 
         temp_token_str = request.data.get('temp_token')
-        code = request.data.get('code', '').strip()
+        code = str(request.data.get('code') or '').strip()
 
         if not temp_token_str or not code:
             return Response(
@@ -1191,9 +1195,20 @@ class TwoFactorVerifyView(APIView):
 
         try:
             token = AccessToken(temp_token_str)
+            if token.get('2fa_pending') is not True:
+                return Response(
+                    {'detail': 'Invalid or expired 2FA verification session. Please log in again.'},
+                    status=status.HTTP_401_UNAUTHORIZED
+                )
             user_id = token['user_id']
             user = User.objects.get(id=user_id)
         except Exception:
+            return Response(
+                {'detail': 'Invalid or expired 2FA verification session. Please log in again.'},
+                status=status.HTTP_401_UNAUTHORIZED
+            )
+
+        if not user.is_active or not (user.is_staff or user.is_superuser):
             return Response(
                 {'detail': 'Invalid or expired 2FA verification session. Please log in again.'},
                 status=status.HTTP_401_UNAUTHORIZED
