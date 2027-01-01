@@ -409,3 +409,15 @@ class CRMLeadsModuleTests(TestCase):
         )
         self.assertEqual(r.status_code, status.HTTP_409_CONFLICT)
         self.assertEqual(r.data['match_type'], 'exact')
+
+    def test_leads_list_constant_query_count_no_n_plus_1(self):
+        """Regression test for e9acced: converted_client select_related prevents N+1 on leads list."""
+        CRMLead.objects.bulk_create([
+            CRMLead(id=f'lead-q-{i}', name=f'Q Lead {i}', email=f'q{i}@ex.test', owner=self.sales_user)
+            for i in range(30)
+        ])
+        self.client.force_authenticate(user=self.admin_user)
+        with self.assertNumQueries(6):
+            r = self.client.get('/api/crm/leads/?page=1&page_size=25')
+        self.assertEqual(r.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(r.data['results']), 25)
