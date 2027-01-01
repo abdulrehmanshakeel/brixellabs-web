@@ -169,28 +169,28 @@ export default function OutreachOverview({ onNavigateTab, crmProfile }) {
         label: 'New Prospects',
         value: m.new_prospects ?? 0,
         def: defs.new_prospects,
-        onClick: () => navigateWithQuery('outreach:prospects', '/admin/outreach/prospects', { stage: 'New' }),
+        onClick: () => navigateWithQuery('outreach:prospects', '/admin/outreach/prospects', { tab: 'new' }),
       },
       {
         key: 'first_outreach_sent',
         label: 'First Outreach Sent',
         value: m.first_outreach_sent ?? 0,
         def: defs.first_outreach_sent,
-        onClick: () => navigateWithQuery('outreach:outbox', '/admin/outreach/outbox', {}),
+        onClick: () => navigateWithQuery('outreach:prospects', '/admin/outreach/prospects', { tab: 'first_outreach' }),
       },
       {
         key: 'replies_received',
         label: 'Replies Received',
         value: m.replies_received ?? 0,
         def: defs.replies_received,
-        onClick: () => navigateWithQuery('outreach:prospects', '/admin/outreach/prospects', { stage: 'Replied' }),
+        onClick: () => navigateWithQuery('outreach:prospects', '/admin/outreach/prospects', { tab: 'replies' }),
       },
       {
         key: 'waiting_for_response',
         label: 'Waiting for Response',
         value: m.waiting_for_response ?? 0,
         def: defs.waiting_for_response,
-        onClick: () => navigateWithQuery('outreach:prospects', '/admin/outreach/prospects', { stage: 'Contacted' }),
+        onClick: () => navigateWithQuery('outreach:prospects', '/admin/outreach/prospects', { tab: 'waiting' }),
       },
       {
         key: 'needs_attention',
@@ -198,14 +198,14 @@ export default function OutreachOverview({ onNavigateTab, crmProfile }) {
         value: m.needs_attention ?? 0,
         def: defs.needs_attention,
         highlight: (m.needs_attention ?? 0) > 0,
-        onClick: () => navigateWithQuery('outreach:prospects', '/admin/outreach/prospects', { stage: 'Replied' }),
+        onClick: () => navigateWithQuery('outreach:prospects', '/admin/outreach/prospects', { tab: 'needs_attention' }),
       },
       {
         key: 'qualified_prospects',
         label: 'Qualified Prospects',
         value: m.qualified_prospects ?? 0,
         def: defs.qualified_prospects,
-        onClick: () => navigateWithQuery('outreach:prospects', '/admin/outreach/prospects', { stage: 'Qualified' }),
+        onClick: () => navigateWithQuery('outreach:prospects', '/admin/outreach/prospects', { tab: 'qualified' }),
       },
       {
         key: 'delivery_issues',
@@ -213,7 +213,7 @@ export default function OutreachOverview({ onNavigateTab, crmProfile }) {
         value: m.delivery_issues ?? 0,
         def: defs.delivery_issues,
         danger: (m.delivery_issues ?? 0) > 0,
-        onClick: () => navigateWithQuery('outreach:outbox', '/admin/outreach/outbox', {}),
+        onClick: () => navigateWithQuery('outreach:prospects', '/admin/outreach/prospects', { tab: 'delivery_issues' }),
       },
     ];
 

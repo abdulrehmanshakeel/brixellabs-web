@@ -102,11 +102,14 @@ from .outreach_views import (
     OutreachSectionView,
 )
 from .outreach_prospects_views import (
+    OutreachProspectArchiveView,
+    OutreachProspectCSVExportView,
     OutreachProspectCSVImportView,
     OutreachProspectDetailView,
     OutreachProspectListView,
     OutreachProspectOwnersView,
     OutreachProspectPromoteToLeadView,
+    OutreachProspectRestoreView,
     OutreachSuppressionListView,
 )
 from .crm_views import (
@@ -213,6 +216,9 @@ urlpatterns = [
     path('crm/outreach/prospects/', OutreachProspectListView.as_view(), name='outreach-prospects-list'),
     path('crm/outreach/prospects/owners/', OutreachProspectOwnersView.as_view(), name='outreach-prospects-owners'),
     path('crm/outreach/prospects/import-csv/', OutreachProspectCSVImportView.as_view(), name='outreach-prospects-import-csv'),
+    path('crm/outreach/prospects/export-csv/', OutreachProspectCSVExportView.as_view(), name='outreach-prospects-export-csv'),
+    path('crm/outreach/prospects/<str:prospect_id>/archive/', OutreachProspectArchiveView.as_view(), name='outreach-prospects-archive'),
+    path('crm/outreach/prospects/<str:prospect_id>/restore/', OutreachProspectRestoreView.as_view(), name='outreach-prospects-restore'),
     path('crm/outreach/prospects/<str:prospect_id>/promote-to-lead/', OutreachProspectPromoteToLeadView.as_view(), name='outreach-prospects-promote'),
     path('crm/outreach/prospects/<str:prospect_id>/', OutreachProspectDetailView.as_view(), name='outreach-prospects-detail'),
     path('crm/outreach/suppressions/', OutreachSuppressionListView.as_view(), name='outreach-suppressions-list'),

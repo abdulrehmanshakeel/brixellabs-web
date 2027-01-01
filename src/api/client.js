@@ -1083,6 +1083,10 @@ class ApiClient {
     return this.request('/crm/outreach/prospects/owners/', { method: 'GET' });
   }
 
+  async getOutreachProspectDetail(id) {
+    return this.request(`/crm/outreach/prospects/${encodeURIComponent(id)}/`, { method: 'GET' });
+  }
+
   async createOutreachProspect(payload) {
     return this.request('/crm/outreach/prospects/', {
       method: 'POST',
@@ -1094,6 +1098,18 @@ class ApiClient {
     return this.request(`/crm/outreach/prospects/${encodeURIComponent(id)}/`, {
       method: 'PATCH',
       body: payload,
+    });
+  }
+
+  async archiveOutreachProspect(id) {
+    return this.request(`/crm/outreach/prospects/${encodeURIComponent(id)}/archive/`, {
+      method: 'POST',
+    });
+  }
+
+  async restoreOutreachProspect(id) {
+    return this.request(`/crm/outreach/prospects/${encodeURIComponent(id)}/restore/`, {
+      method: 'POST',
     });
   }
 
@@ -1110,11 +1126,13 @@ class ApiClient {
     });
   }
 
-  async importOutreachProspectsCSV(file, { dryRun = true, source = 'CSV Import' } = {}) {
+  async importOutreachProspectsCSV(file, { dryRun = true, inspectOnly = false, columnMap = null, source = 'CSV Import' } = {}) {
     const formData = new FormData();
     formData.append('file', file);
+    formData.append('inspect_only', inspectOnly ? 'true' : 'false');
     formData.append('dry_run', dryRun ? 'true' : 'false');
     formData.append('source', source);
+    if (columnMap) formData.append('column_map', JSON.stringify(columnMap));
     const token = this.getAuthToken();
     const headers = {};
     if (token) headers['Authorization'] = `Bearer ${token}`;
@@ -1129,6 +1147,40 @@ class ApiClient {
         return { ok: false, status: resp.status, error: data.detail || data.error || 'CSV import failed.', data };
       }
       return { ok: true, status: resp.status, data };
+    } catch (err) {
+      return { ok: false, networkError: true, error: err.message };
+    }
+  }
+
+  async exportOutreachProspectsCSV(params = {}) {
+    const qs = new URLSearchParams();
+    Object.entries(params).forEach(([k, v]) => {
+      if (v !== undefined && v !== null && v !== '') qs.append(k, String(v));
+    });
+    const suffix = qs.toString() ? `?${qs.toString()}` : '';
+    const token = this.getAuthToken();
+    const headers = {};
+    if (token) headers['Authorization'] = `Bearer ${token}`;
+    try {
+      const resp = await fetch(`${this.baseUrl}/crm/outreach/prospects/export-csv/${suffix}`, {
+        method: 'GET',
+        headers,
+      });
+      if (!resp.ok) {
+        let msg = 'Could not export prospects CSV.';
+        try { const d = await resp.json(); msg = d.detail || d.error || msg; } catch (_) {}
+        return { ok: false, status: resp.status, error: msg };
+      }
+      const blob = await resp.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `BrixelLabs_Outreach_Prospects_${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      return { ok: true };
     } catch (err) {
       return { ok: false, networkError: true, error: err.message };
     }

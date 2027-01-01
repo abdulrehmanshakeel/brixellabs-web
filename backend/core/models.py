@@ -1508,6 +1508,12 @@ class OutreachProspect(models.Model):
     tags = models.JSONField(default=list, blank=True)
     next_action = models.CharField(max_length=255, blank=True, default='')
     next_action_at = models.DateTimeField(null=True, blank=True, db_index=True)
+    service_fit = models.CharField(max_length=255, blank=True, default='')
+    score = models.PositiveSmallIntegerField(default=0)
+    notes = models.TextField(blank=True, default='')
+    is_archived = models.BooleanField(default=False, db_index=True)
+    archived_at = models.DateTimeField(null=True, blank=True, db_index=True)
+    archived_by = models.CharField(max_length=128, blank=True, default='')
     owner = models.ForeignKey(
         'auth.User',
         on_delete=models.SET_NULL,
@@ -1554,6 +1560,10 @@ class OutreachProspect(models.Model):
             CheckConstraint(
                 condition=Q(email_normalized__contains='@'),
                 name='valid_outreach_prospect_email',
+            ),
+            CheckConstraint(
+                condition=Q(score__lte=100),
+                name='outreach_prospect_score_0_100',
             ),
         ]
 
