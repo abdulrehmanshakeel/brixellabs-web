@@ -314,6 +314,7 @@ REST_FRAMEWORK = {
         'auth_login': '5/min',
         'crash_report': '60/min',
         'crm_email_send': os.environ.get('CRM_EMAIL_SEND_THROTTLE', '20/hour'),
+        'outreach_inbox_sync': os.environ.get('OUTREACH_INBOX_SYNC_THROTTLE', '30/min'),
     },
     'DEFAULT_PAGINATION_CLASS': None,
     'EXCEPTION_HANDLER': 'core.exceptions.custom_exception_handler',

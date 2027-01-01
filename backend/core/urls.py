@@ -118,6 +118,20 @@ from .outreach_email_accounts_views import (
     OutreachEmailAccountTestView,
     OutreachEmailAccountsView,
 )
+from .outreach_inbox_views import (
+    OutreachInboxAssigneesView,
+    OutreachInboxListView,
+    OutreachInboxManualLogView,
+    OutreachInboxSyncView,
+    OutreachInboxThreadArchiveView,
+    OutreachInboxThreadAssignView,
+    OutreachInboxThreadClassifyView,
+    OutreachInboxThreadDetailView,
+    OutreachInboxThreadForwardView,
+    OutreachInboxThreadReadView,
+    OutreachInboxThreadReplyView,
+    OutreachInboxThreadResolveView,
+)
 from .crm_views import (
     CRMLeadDetailView,
     CRMLeadDuplicateCheckView,
@@ -232,6 +246,18 @@ urlpatterns = [
     path('crm/outreach/email-accounts/test-connection/', OutreachEmailAccountTestView.as_view(), name='outreach-email-accounts-test'),
     path('crm/outreach/email-accounts/disconnect/', OutreachEmailAccountDisconnectView.as_view(), name='outreach-email-accounts-disconnect'),
     path('crm/outreach/email-accounts/refresh-token/', OutreachEmailAccountRefreshTokenView.as_view(), name='outreach-email-accounts-refresh'),
+    path('crm/outreach/inbox/', OutreachInboxListView.as_view(), name='outreach-inbox-list'),
+    path('crm/outreach/inbox/assignees/', OutreachInboxAssigneesView.as_view(), name='outreach-inbox-assignees'),
+    path('crm/outreach/inbox/sync/', OutreachInboxSyncView.as_view(), name='outreach-inbox-sync'),
+    path('crm/outreach/inbox/manual-log/', OutreachInboxManualLogView.as_view(), name='outreach-inbox-manual-log'),
+    path('crm/outreach/inbox/<str:thread_id>/read/', OutreachInboxThreadReadView.as_view(), name='outreach-inbox-read'),
+    path('crm/outreach/inbox/<str:thread_id>/archive/', OutreachInboxThreadArchiveView.as_view(), name='outreach-inbox-archive'),
+    path('crm/outreach/inbox/<str:thread_id>/assign/', OutreachInboxThreadAssignView.as_view(), name='outreach-inbox-assign'),
+    path('crm/outreach/inbox/<str:thread_id>/classify/', OutreachInboxThreadClassifyView.as_view(), name='outreach-inbox-classify'),
+    path('crm/outreach/inbox/<str:thread_id>/resolve/', OutreachInboxThreadResolveView.as_view(), name='outreach-inbox-resolve'),
+    path('crm/outreach/inbox/<str:thread_id>/reply/', OutreachInboxThreadReplyView.as_view(), name='outreach-inbox-reply'),
+    path('crm/outreach/inbox/<str:thread_id>/forward/', OutreachInboxThreadForwardView.as_view(), name='outreach-inbox-forward'),
+    path('crm/outreach/inbox/<str:thread_id>/', OutreachInboxThreadDetailView.as_view(), name='outreach-inbox-detail'),
     path('crm/outreach/sections/<slug:section>/', OutreachSectionView.as_view(), name='outreach-section'),
 
     # High-Performance Cache Diagnostics

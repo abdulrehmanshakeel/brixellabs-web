@@ -1,4 +1,5 @@
 import uuid
+from django.conf import settings
 from django.db import models
 from django.db.models import Q, CheckConstraint, Index
 
@@ -1880,11 +1881,39 @@ class OutreachSequenceEnrollment(models.Model):
 
 
 class OutreachEmailThread(models.Model):
-    """Email thread container tracking provider thread IDs and linked CRM records."""
+    """Email thread container tracking provider thread IDs, inbox triage, and linked CRM records."""
+    CLASSIFICATION_CHOICES = [
+        ('Unclassified', 'Unclassified'),
+        ('Interested', 'Interested'),
+        ('Not Interested', 'Not Interested'),
+        ('Question', 'Question'),
+        ('Out of Office', 'Out of Office'),
+        ('Unsubscribe', 'Unsubscribe'),
+        ('Bounce/Delivery Notice', 'Bounce/Delivery Notice'),
+        ('Other', 'Other'),
+    ]
+
+    CLASSIFICATION_SOURCE_CHOICES = [
+        ('none', 'None'),
+        ('rule', 'Rule-Based'),
+        ('ai', 'AI Suggestion'),
+        ('human', 'Human Verified'),
+    ]
+
+    RESOLUTION_STATUS_CHOICES = [
+        ('linked', 'Linked'),
+        ('suggested', 'Suggested Match'),
+        ('ambiguous', 'Ambiguous — Review Required'),
+        ('unmatched', 'Unmatched'),
+    ]
+
     id = models.CharField(max_length=64, primary_key=True, editable=False)
     provider = models.CharField(max_length=32, default='none', db_index=True)
     provider_thread_id = models.CharField(max_length=255, blank=True, default='', db_index=True)
     subject = models.CharField(max_length=255, blank=True, default='')
+    snippet = models.CharField(max_length=280, blank=True, default='')
+    primary_sender_email = models.CharField(max_length=255, blank=True, default='', db_index=True)
+    primary_sender_name = models.CharField(max_length=255, blank=True, default='')
     prospect = models.ForeignKey(
         OutreachProspect,
         on_delete=models.PROTECT,
@@ -1894,9 +1923,41 @@ class OutreachEmailThread(models.Model):
     )
     lead = models.ForeignKey(CRMLead, on_delete=models.SET_NULL, null=True, blank=True, related_name='outreach_threads')
     client = models.ForeignKey(CRMClient, on_delete=models.SET_NULL, null=True, blank=True, related_name='outreach_threads')
+    assigned_to = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='assigned_outreach_threads',
+    )
+    is_unread = models.BooleanField(default=True, db_index=True)
+    is_archived = models.BooleanField(default=False, db_index=True)
+    resolution_status = models.CharField(
+        max_length=24,
+        choices=RESOLUTION_STATUS_CHOICES,
+        default='linked',
+        db_index=True,
+    )
+    suggested_matches = models.JSONField(default=list, blank=True)
+    classification = models.CharField(
+        max_length=32,
+        choices=CLASSIFICATION_CHOICES,
+        default='Unclassified',
+        db_index=True,
+    )
+    classification_source = models.CharField(
+        max_length=16,
+        choices=CLASSIFICATION_SOURCE_CHOICES,
+        default='none',
+    )
+    classification_confidence = models.FloatField(null=True, blank=True)
+    classification_needs_review = models.BooleanField(default=False, db_index=True)
+    classification_reviewed_by = models.CharField(max_length=128, blank=True, default='')
+    classification_reviewed_at = models.DateTimeField(null=True, blank=True)
     last_message_at = models.DateTimeField(null=True, blank=True, db_index=True)
     message_count = models.PositiveIntegerField(default=0)
     has_reply = models.BooleanField(default=False, db_index=True)
+    has_attachments = models.BooleanField(default=False, db_index=True)
     created_at = models.DateTimeField(auto_now_add=True, db_index=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -1904,11 +1965,12 @@ class OutreachEmailThread(models.Model):
         ordering = ['-last_message_at', '-created_at']
         verbose_name = 'Outreach Email Thread'
         verbose_name_plural = 'Outreach Email Threads'
+        indexes = [
+            Index(fields=['is_archived', 'is_unread', 'last_message_at']),
+            Index(fields=['classification', 'classification_needs_review']),
+            Index(fields=['resolution_status', 'is_archived']),
+        ]
         constraints = [
-            CheckConstraint(
-                condition=Q(prospect__isnull=False) | Q(lead__isnull=False) | Q(client__isnull=False),
-                name='outreach_thread_requires_contact',
-            ),
             models.UniqueConstraint(
                 fields=['provider', 'provider_thread_id'],
                 condition=~Q(provider_thread_id=''),
@@ -1934,6 +1996,13 @@ class OutreachEmailMessage(models.Model):
     DIRECTION_CHOICES = [
         ('outbound', 'Outbound'),
         ('inbound', 'Inbound'),
+    ]
+
+    MESSAGE_KIND_CHOICES = [
+        ('email', 'Email'),
+        ('reply', 'Reply'),
+        ('forward', 'Forward'),
+        ('bounce', 'Bounce Notice'),
     ]
 
     DELIVERY_STATUS_CHOICES = [
@@ -1987,17 +2056,32 @@ class OutreachEmailMessage(models.Model):
         related_name='outreach_messages',
     )
     direction = models.CharField(max_length=16, choices=DIRECTION_CHOICES, default='outbound', db_index=True)
+    message_kind = models.CharField(max_length=16, choices=MESSAGE_KIND_CHOICES, default='email', db_index=True)
     sender_email = models.CharField(max_length=255, blank=True, default='')
+    sender_name = models.CharField(max_length=255, blank=True, default='')
     recipient_email = models.EmailField()
     recipient_email_normalized = models.EmailField(db_index=True)
     subject = models.CharField(max_length=255)
     body_text = models.TextField(blank=True, default='')
+    attachments_metadata = models.JSONField(default=list, blank=True)
+    classification = models.CharField(
+        max_length=32,
+        choices=OutreachEmailThread.CLASSIFICATION_CHOICES,
+        default='Unclassified',
+    )
+    classification_source = models.CharField(
+        max_length=16,
+        choices=OutreachEmailThread.CLASSIFICATION_SOURCE_CHOICES,
+        default='none',
+    )
+    is_read = models.BooleanField(default=False, db_index=True)
     provider = models.CharField(max_length=32, default='none', db_index=True)
     provider_message_id = models.CharField(max_length=255, blank=True, default='', db_index=True)
     in_reply_to_message_id = models.CharField(max_length=255, blank=True, default='')
     delivery_status = models.CharField(max_length=24, choices=DELIVERY_STATUS_CHOICES, default='queued', db_index=True)
     status_evidence = models.CharField(max_length=255, blank=True, default='')
     error_message = models.TextField(blank=True, default='')
+    sync_error = models.CharField(max_length=255, blank=True, default='')
     idempotency_key = models.CharField(max_length=180, null=True, blank=True, unique=True)
     sent_at = models.DateTimeField(null=True, blank=True, db_index=True)
     received_at = models.DateTimeField(null=True, blank=True, db_index=True)

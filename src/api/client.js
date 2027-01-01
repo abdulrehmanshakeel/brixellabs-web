@@ -1214,6 +1214,86 @@ class ApiClient {
   async addOutreachSuppression(payload) {
     return this.request('/crm/outreach/suppressions/', { method: 'POST', body: payload });
   }
+
+  async getOutreachInbox(params = {}) {
+    const qs = new URLSearchParams();
+    Object.entries(params).forEach(([k, v]) => {
+      if (v !== undefined && v !== null && v !== '') qs.set(k, String(v));
+    });
+    const suffix = qs.toString() ? `?${qs.toString()}` : '';
+    return this.request(`/crm/outreach/inbox/${suffix}`, { method: 'GET' });
+  }
+
+  async getOutreachInboxAssignees() {
+    return this.request('/crm/outreach/inbox/assignees/', { method: 'GET' });
+  }
+
+  async syncOutreachInbox(payload = null) {
+    return this.request('/crm/outreach/inbox/sync/', {
+      method: 'POST',
+      body: payload || {},
+    });
+  }
+
+  async logManualOutreachReply(payload) {
+    return this.request('/crm/outreach/inbox/manual-log/', {
+      method: 'POST',
+      body: payload,
+    });
+  }
+
+  async getOutreachInboxThread(threadId) {
+    return this.request(`/crm/outreach/inbox/${encodeURIComponent(threadId)}/`, { method: 'GET' });
+  }
+
+  async setOutreachThreadRead(threadId, isRead) {
+    return this.request(`/crm/outreach/inbox/${encodeURIComponent(threadId)}/read/`, {
+      method: 'POST',
+      body: { is_read: Boolean(isRead) },
+    });
+  }
+
+  async setOutreachThreadArchived(threadId, isArchived) {
+    return this.request(`/crm/outreach/inbox/${encodeURIComponent(threadId)}/archive/`, {
+      method: 'POST',
+      body: { is_archived: Boolean(isArchived) },
+    });
+  }
+
+  async assignOutreachThread(threadId, assignedToId) {
+    return this.request(`/crm/outreach/inbox/${encodeURIComponent(threadId)}/assign/`, {
+      method: 'POST',
+      body: { assigned_to_id: assignedToId },
+    });
+  }
+
+  async classifyOutreachThread(threadId, classification) {
+    return this.request(`/crm/outreach/inbox/${encodeURIComponent(threadId)}/classify/`, {
+      method: 'POST',
+      body: { classification },
+    });
+  }
+
+  async resolveOutreachThread(threadId, payload) {
+    return this.request(`/crm/outreach/inbox/${encodeURIComponent(threadId)}/resolve/`, {
+      method: 'POST',
+      body: payload,
+    });
+  }
+
+  async replyOutreachThread(threadId, payload) {
+    return this.request(`/crm/outreach/inbox/${encodeURIComponent(threadId)}/reply/`, {
+      method: 'POST',
+      body: payload,
+    });
+  }
+
+  async forwardOutreachThread(threadId, payload) {
+    return this.request(`/crm/outreach/inbox/${encodeURIComponent(threadId)}/forward/`, {
+      method: 'POST',
+      body: payload,
+    });
+  }
 }
 
 export const apiClient = new ApiClient();

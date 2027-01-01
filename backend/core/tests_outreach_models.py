@@ -272,10 +272,16 @@ class OutreachSchemaConstraintsAndRelationshipsTests(TestCase):
             bad_step.full_clean()
 
     def test_threads_messages_webhooks_consent_tasks_and_audit(self):
-        # Thread requires at least one of prospect/lead/client
-        with self.assertRaises(IntegrityError):
-            with transaction.atomic():
-                OutreachEmailThread.objects.create(provider='resend', subject='Orphan thread')
+        # Unmatched inbound threads are allowed safely so ambiguous/unlinked replies
+        # can wait in Inbox for human resolution (0016_outreach_inbox).
+        orphan = OutreachEmailThread.objects.create(
+            provider='resend',
+            subject='Unmatched inbound thread',
+            resolution_status='unmatched',
+        )
+        self.assertIsNone(orphan.prospect)
+        self.assertEqual(orphan.resolution_status, 'unmatched')
+        orphan.delete()
 
         thread = OutreachEmailThread.objects.create(
             provider='resend',
