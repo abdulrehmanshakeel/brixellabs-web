@@ -88,3 +88,25 @@ class ErrorHandlingSecurityTestCase(SimpleTestCase):
         log_filter.filter(record_db)
         self.assertNotIn("super_secret_db_pass_123", record_db.msg)
         self.assertIn("[REDACTED_DB_PASS]", record_db.msg)
+
+        # 4. Webhook secret, Gemini key, and GitHub token redaction
+        record_keys = logging.LogRecord(
+            name="core", level=logging.INFO, pathname=__file__, lineno=1,
+            msg="keys whsec_abcdef123456 AIzaSyA1234567890abcdefghij ghp_1234567890abcdefghij",
+            args=(), exc_info=None
+        )
+        log_filter.filter(record_keys)
+        self.assertNotIn("whsec_abcdef123456", record_keys.msg)
+        self.assertNotIn("AIzaSyA1234567890abcdefghij", record_keys.msg)
+        self.assertNotIn("ghp_1234567890abcdefghij", record_keys.msg)
+
+    def test_sanitize_client_error_masks_unix_paths(self):
+        """Unix system paths (/var/task/, /home/, etc.) must be masked in client errors."""
+        self.assertEqual(
+            sanitize_client_error("Missing file /var/task/backend/secret.env"),
+            "Invalid request format or parameter constraints.",
+        )
+        self.assertEqual(
+            sanitize_client_error("IO error at /home/app/data.db"),
+            "Invalid request format or parameter constraints.",
+        )

@@ -14,6 +14,15 @@ from rest_framework import status
 logger = logging.getLogger(__name__)
 
 import traceback
+from .logging_filters import REDACTION_PATTERNS
+
+
+def _redact_secrets(text):
+    val = str(text or '')
+    for pattern, replacement in REDACTION_PATTERNS:
+        val = pattern.sub(replacement, val)
+    return val
+
 
 def sanitize_client_error(raw_error):
     """
@@ -22,8 +31,12 @@ def sanitize_client_error(raw_error):
     """
     if isinstance(raw_error, str):
         lower = raw_error.lower()
-        # Redact raw SQL, database drivers, or filesystem path leakages
-        if any(token in lower for token in ['traceback', 'syntaxerror', 'select ', 'insert into', 'update ', 'delete from', 'psycopg2', 'sqlite3', 'operationalerror']) or ('\\' in raw_error and ':' in raw_error):
+        # Redact raw SQL, database drivers, or Windows/Unix filesystem path leakages
+        if (
+            any(token in lower for token in ['traceback', 'syntaxerror', 'select ', 'insert into', 'update ', 'delete from', 'psycopg2', 'sqlite3', 'operationalerror'])
+            or ('\\' in raw_error and ':' in raw_error)
+            or any(p in lower for p in ('/var/task/', '/var/www/', '/home/', '/usr/lib/'))
+        ):
             return "Invalid request format or parameter constraints."
         return raw_error
     elif isinstance(raw_error, dict):
@@ -48,9 +61,10 @@ def custom_exception_handler(exc, context):
     if request:
         ip_addr = request.META.get('HTTP_X_FORWARDED_FOR', '').split(',')[0].strip() or request.META.get('REMOTE_ADDR')
 
-    # Log internal error details on server side
+    # Log internal error details on server side (secrets redacted)
+    safe_exc_text = _redact_secrets(str(exc))
     logger.error(
-        f"[Incident #{incident_id}] Exception on {method} {path} from {ip_addr}: {str(exc)}", 
+        f"[Incident #{incident_id}] Exception on {method} {path} from {ip_addr}: {safe_exc_text}",
         exc_info=True
     )
 
@@ -75,13 +89,13 @@ def custom_exception_handler(exc, context):
         else f"Debug Exception: {str(exc)}"
     )
 
-    # Attempt to persist crash report in CrashReport model
+    # Attempt to persist crash report in CrashReport model (secrets redacted!)
     try:
         from .models import CrashReport
         CrashReport.objects.create(
             incident_id=incident_id,
-            error_message=str(exc)[:500],
-            stack_trace=traceback.format_exc(),
+            error_message=safe_exc_text[:500],
+            stack_trace=_redact_secrets(traceback.format_exc()),
             severity='critical',
             url=f"{method} {path}",
             ip_address=ip_addr if ip_addr != 'unknown' else None,

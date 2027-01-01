@@ -327,8 +327,10 @@ def get_secure_media_storage_path(safe_filename):
     media_root = Path(media_root).resolve()
     target_path = (media_root / safe_filename).resolve()
 
-    # Verify path containment (prevents symlink and directory escape)
-    if not str(target_path).startswith(str(media_root)):
+    # Verify strict path containment (prevents symlink, traversal, and sibling-prefix escape)
+    try:
+        target_path.relative_to(media_root)
+    except ValueError:
         raise ValidationError({"error": "Path traversal violation during storage path resolution."})
 
     return target_path

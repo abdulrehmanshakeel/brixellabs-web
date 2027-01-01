@@ -161,3 +161,11 @@ class FileUploadSecurityTestCase(SimpleTestCase):
         self.assertEqual(response['X-Frame-Options'], 'DENY')
         self.assertIn('attachment', response['Content-Disposition'])
         self.assertIn('client_document.pdf', response['Content-Disposition'])
+
+    def test_sibling_prefix_path_traversal_rejected(self):
+        """Relative path escaping into a sibling directory sharing media_root prefix must fail."""
+        from django.test import override_settings
+        from core.upload_security import get_secure_media_storage_path
+        with override_settings(SECURE_MEDIA_ROOT='/tmp/brixel_uploads'):
+            with self.assertRaises(ValidationError):
+                get_secure_media_storage_path('../brixel_uploads_evil/shell.png')

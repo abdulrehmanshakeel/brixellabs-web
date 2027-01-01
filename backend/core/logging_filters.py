@@ -11,8 +11,8 @@ import logging
 REDACTION_PATTERNS = [
     # Bearer tokens
     (re.compile(r'Bearer\s+[a-zA-Z0-9_\-\.]{15,}', re.IGNORECASE), 'Bearer [REDACTED_TOKEN]'),
-    # Provider HTTP API keys (Resend, Brevo, generic sk- keys)
-    (re.compile(r'\b(?:re_[a-zA-Z0-9_]{10,}|xkeysib-[a-zA-Z0-9\-]{10,}|sk-[a-zA-Z0-9\-]{16,})\b'), '[REDACTED_API_KEY]'),
+    # Provider HTTP API keys (Resend, Brevo, generic sk- keys, webhook secrets, Gemini, GitHub)
+    (re.compile(r'\b(?:re_[a-zA-Z0-9_]{10,}|xkeysib-[a-zA-Z0-9\-]{10,}|sk-[a-zA-Z0-9\-]{16,}|whsec_[a-zA-Z0-9_\-]{8,}|AIza[0-9A-Za-z\-_]{20,}|ghp_[a-zA-Z0-9]{20,})\b'), '[REDACTED_API_KEY]'),
     # Passwords/secrets/tokens in query strings or JSON keys (quoted OR unquoted)
     (re.compile(r'(["\']?(?:password|passwd|pass|secret|api_key|apikey|token)["\']?\s*[:=]\s*["\']?)([^"\'\s&,;}]+)(["\']?)', re.IGNORECASE), r'\1[REDACTED]\3'),
     # Database connection URLs with passwords
