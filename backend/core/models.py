@@ -653,6 +653,20 @@ class CRMTask(models.Model):
     lead = models.ForeignKey(CRMLead, on_delete=models.SET_NULL, null=True, blank=True, related_name='tasks')
     client = models.ForeignKey(CRMClient, on_delete=models.SET_NULL, null=True, blank=True, related_name='tasks')
     deal = models.ForeignKey(CRMDeal, on_delete=models.SET_NULL, null=True, blank=True, related_name='tasks')
+    outreach_prospect = models.ForeignKey(
+        'OutreachProspect',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='tasks',
+    )
+    outreach_campaign = models.ForeignKey(
+        'OutreachCampaign',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='tasks',
+    )
     project_ref = models.CharField(max_length=64, blank=True, default='')
     completed_at = models.DateTimeField(null=True, blank=True)
     reminder_notified_at = models.DateTimeField(null=True, blank=True)
@@ -1372,6 +1386,897 @@ class Admin2FA(models.Model):
 
     def __str__(self):
         return f"2FA for {self.user.username} (Enabled: {self.is_enabled})"
+
+
+# ==============================================================================
+# Outreach Data Foundation (Additive — linked to existing CRM models)
+# Zero parallel Lead, Client, EmailTemplate, or Task copies.
+# ==============================================================================
+class OutreachCompany(models.Model):
+    """
+    Normalized company/account metadata shared across outreach prospects.
+    Optionally links to an existing CRMClient when converted/matched.
+    """
+    id = models.CharField(max_length=64, primary_key=True, editable=False)
+    name = models.CharField(max_length=255, db_index=True)
+    name_normalized = models.CharField(max_length=255, db_index=True)
+    domain = models.CharField(max_length=255, blank=True, default='')
+    domain_normalized = models.CharField(max_length=255, blank=True, default='', db_index=True)
+    website = models.CharField(max_length=255, blank=True, default='')
+    industry = models.CharField(max_length=128, blank=True, default='', db_index=True)
+    country = models.CharField(max_length=128, blank=True, default='')
+    size_range = models.CharField(max_length=64, blank=True, default='')
+    linkedin_url = models.CharField(max_length=255, blank=True, default='')
+    owner = models.ForeignKey(
+        'auth.User',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='owned_outreach_companies',
+    )
+    linked_client = models.ForeignKey(
+        CRMClient,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='outreach_companies',
+    )
+    notes = models.TextField(blank=True, default='')
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['name']
+        verbose_name = 'Outreach Company'
+        verbose_name_plural = 'Outreach Companies'
+        indexes = [
+            Index(fields=['name_normalized', 'country']),
+        ]
+        constraints = [
+            models.UniqueConstraint(
+                fields=['domain_normalized'],
+                condition=~Q(domain_normalized=''),
+                name='unique_outreach_company_domain_when_set',
+            ),
+        ]
+
+    def clean(self):
+        from django.core.exceptions import ValidationError
+        from .outreach_utils import normalize_company_name, normalize_domain
+        self.name = str(self.name or '').strip()
+        if not self.name:
+            raise ValidationError({'name': 'Company name is required.'})
+        self.name_normalized = normalize_company_name(self.name)
+        self.domain_normalized = normalize_domain(self.domain or self.website)
+
+    def save(self, *args, **kwargs):
+        from .outreach_utils import normalize_company_name, normalize_domain
+        if not self.id:
+            self.id = f"ocom-{uuid.uuid4().hex[:10]}"
+        self.name = str(self.name or '').strip()
+        self.name_normalized = normalize_company_name(self.name)
+        self.domain_normalized = normalize_domain(self.domain or self.website)
+        self.full_clean()
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return f"{self.name} ({self.domain_normalized or 'no-domain'})"
+
+
+class OutreachProspect(models.Model):
+    """
+    Cold/outbound prospect kept strictly separate from Inquiry & CRMLead until
+    qualified/converted. Links via OneToOne/FK to existing CRMLead, CRMClient,
+    and Inquiry models — never creates parallel copies.
+    """
+    STAGE_CHOICES = [
+        ('New', 'New'),
+        ('Researching', 'Researching'),
+        ('Contacted', 'Contacted'),
+        ('Engaged', 'Engaged'),
+        ('Replied', 'Replied'),
+        ('Qualified', 'Qualified'),
+        ('Unqualified', 'Unqualified'),
+        ('Converted', 'Converted'),
+        ('Unsubscribed', 'Unsubscribed'),
+        ('Bounced', 'Bounced'),
+    ]
+
+    PRIORITY_CHOICES = Inquiry.PRIORITY_CHOICES
+
+    id = models.CharField(max_length=64, primary_key=True, editable=False)
+    email = models.EmailField()
+    email_normalized = models.EmailField(unique=True, db_index=True)
+    first_name = models.CharField(max_length=128, blank=True, default='')
+    last_name = models.CharField(max_length=128, blank=True, default='')
+    full_name = models.CharField(max_length=255, db_index=True)
+    role_title = models.CharField(max_length=160, blank=True, default='')
+    phone = models.CharField(max_length=64, blank=True, default='')
+    country = models.CharField(max_length=128, blank=True, default='')
+    linkedin_url = models.CharField(max_length=255, blank=True, default='')
+    company = models.ForeignKey(
+        OutreachCompany,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='prospects',
+    )
+    company_name = models.CharField(max_length=255, blank=True, default='', db_index=True)
+    source = models.CharField(max_length=128, blank=True, default='Manual Entry', db_index=True)
+    stage = models.CharField(max_length=32, choices=STAGE_CHOICES, default='New', db_index=True)
+    priority = models.CharField(max_length=16, choices=PRIORITY_CHOICES, default='Medium', db_index=True)
+    tags = models.JSONField(default=list, blank=True)
+    next_action = models.CharField(max_length=255, blank=True, default='')
+    next_action_at = models.DateTimeField(null=True, blank=True, db_index=True)
+    owner = models.ForeignKey(
+        'auth.User',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='owned_outreach_prospects',
+    )
+    linked_lead = models.OneToOneField(
+        CRMLead,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name='outreach_prospect',
+    )
+    linked_client = models.ForeignKey(
+        CRMClient,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='outreach_prospects',
+    )
+    matched_inquiry = models.ForeignKey(
+        Inquiry,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='outreach_prospects',
+    )
+    created_by = models.CharField(max_length=128, default='System')
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-created_at']
+        verbose_name = 'Outreach Prospect'
+        verbose_name_plural = 'Outreach Prospects'
+        indexes = [
+            Index(fields=['stage', 'priority', 'created_at']),
+            Index(fields=['owner', 'stage']),
+            Index(fields=['next_action_at', 'stage']),
+            Index(fields=['source', 'created_at']),
+        ]
+        constraints = [
+            CheckConstraint(
+                condition=Q(email_normalized__contains='@'),
+                name='valid_outreach_prospect_email',
+            ),
+        ]
+
+    def clean(self):
+        from .outreach_utils import normalize_email, normalize_tags
+        norm = normalize_email(self.email)
+        self.email = norm
+        self.email_normalized = norm
+        self.first_name = str(self.first_name or '').strip()
+        self.last_name = str(self.last_name or '').strip()
+        if not str(self.full_name or '').strip():
+            self.full_name = f"{self.first_name} {self.last_name}".strip() or norm.split('@')[0]
+        else:
+            self.full_name = str(self.full_name).strip()
+        if self.company_id and not str(self.company_name or '').strip():
+            self.company_name = self.company.name
+        self.tags = normalize_tags(self.tags)
+
+    def save(self, *args, **kwargs):
+        from .outreach_utils import normalize_email, normalize_tags
+        if not self.id:
+            self.id = f"oprs-{uuid.uuid4().hex[:10]}"
+        norm = normalize_email(self.email)
+        self.email = norm
+        self.email_normalized = norm
+        self.first_name = str(self.first_name or '').strip()
+        self.last_name = str(self.last_name or '').strip()
+        if not str(self.full_name or '').strip():
+            self.full_name = f"{self.first_name} {self.last_name}".strip() or norm.split('@')[0]
+        else:
+            self.full_name = str(self.full_name).strip()
+        if self.company_id and not str(self.company_name or '').strip():
+            self.company_name = self.company.name
+        self.tags = normalize_tags(self.tags)
+        self.full_clean()
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return f"{self.full_name} <{self.email_normalized}> ({self.stage})"
+
+
+class OutreachCampaign(models.Model):
+    """Outreach campaign container with safe sending limits, window, and stop rules."""
+    STATUS_CHOICES = [
+        ('Draft', 'Draft'),
+        ('Active', 'Active'),
+        ('Paused', 'Paused'),
+        ('Completed', 'Completed'),
+        ('Archived', 'Archived'),
+    ]
+
+    id = models.CharField(max_length=64, primary_key=True, editable=False)
+    name = models.CharField(max_length=160, db_index=True)
+    description = models.TextField(blank=True, default='')
+    status = models.CharField(max_length=24, choices=STATUS_CHOICES, default='Draft', db_index=True)
+    daily_send_cap = models.PositiveIntegerField(default=25)
+    min_gap_seconds = models.PositiveIntegerField(default=60)
+    send_window_start = models.PositiveSmallIntegerField(default=9)
+    send_window_end = models.PositiveSmallIntegerField(default=18)
+    timezone = models.CharField(max_length=64, default='Asia/Karachi')
+    sending_days = models.JSONField(default=list, blank=True)
+    sender_name = models.CharField(max_length=128, blank=True, default='')
+    sender_email = models.EmailField(blank=True, default='')
+    stop_on_reply = models.BooleanField(default=True)
+    stop_on_bounce = models.BooleanField(default=True)
+    require_manual_approval = models.BooleanField(default=True)
+    owner = models.ForeignKey(
+        'auth.User',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='owned_outreach_campaigns',
+    )
+    created_by = models.CharField(max_length=128, default='System')
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-created_at']
+        verbose_name = 'Outreach Campaign'
+        verbose_name_plural = 'Outreach Campaigns'
+        indexes = [
+            Index(fields=['status', 'created_at']),
+            Index(fields=['owner', 'status']),
+        ]
+        constraints = [
+            CheckConstraint(
+                condition=Q(daily_send_cap__gte=1) & Q(daily_send_cap__lte=500),
+                name='outreach_campaign_daily_cap_range',
+            ),
+            CheckConstraint(
+                condition=Q(send_window_start__lte=23) & Q(send_window_end__lte=23),
+                name='outreach_campaign_window_hours',
+            ),
+        ]
+
+    def clean(self):
+        from django.core.exceptions import ValidationError
+        self.name = str(self.name or '').strip()
+        if not self.name:
+            raise ValidationError({'name': 'Campaign name is required.'})
+        if self.send_window_end <= self.send_window_start:
+            raise ValidationError({'send_window_end': 'Send window end hour must be after start hour.'})
+        if self.sender_email:
+            self.sender_email = str(self.sender_email).strip().lower()
+
+    def save(self, *args, **kwargs):
+        if not self.id:
+            self.id = f"ocmp-{uuid.uuid4().hex[:10]}"
+        self.full_clean()
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return f"{self.name} ({self.status})"
+
+
+class OutreachCampaignMember(models.Model):
+    """Unique membership link between an OutreachCampaign and an OutreachProspect."""
+    STATUS_CHOICES = [
+        ('Active', 'Active'),
+        ('Paused', 'Paused'),
+        ('Replied', 'Replied'),
+        ('Converted', 'Converted'),
+        ('Removed', 'Removed'),
+        ('Unsubscribed', 'Unsubscribed'),
+        ('Bounced', 'Bounced'),
+    ]
+
+    id = models.CharField(max_length=64, primary_key=True, editable=False)
+    campaign = models.ForeignKey(OutreachCampaign, on_delete=models.CASCADE, related_name='members')
+    prospect = models.ForeignKey(OutreachProspect, on_delete=models.PROTECT, related_name='campaign_memberships')
+    status = models.CharField(max_length=24, choices=STATUS_CHOICES, default='Active', db_index=True)
+    source = models.CharField(max_length=128, blank=True, default='Manual')
+    added_by = models.CharField(max_length=128, default='System')
+    added_at = models.DateTimeField(auto_now_add=True, db_index=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-added_at']
+        verbose_name = 'Outreach Campaign Member'
+        verbose_name_plural = 'Outreach Campaign Members'
+        indexes = [
+            Index(fields=['campaign', 'status']),
+        ]
+        constraints = [
+            models.UniqueConstraint(
+                fields=['campaign', 'prospect'],
+                name='unique_outreach_campaign_prospect',
+            ),
+        ]
+
+    def save(self, *args, **kwargs):
+        if not self.id:
+            self.id = f"ocmm-{uuid.uuid4().hex[:10]}"
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return f"{self.campaign_id} <- {self.prospect_id} ({self.status})"
+
+
+class OutreachSequence(models.Model):
+    """Ordered multi-step outreach cadence optionally linked to a campaign."""
+    id = models.CharField(max_length=64, primary_key=True, editable=False)
+    campaign = models.ForeignKey(
+        OutreachCampaign,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='sequences',
+    )
+    name = models.CharField(max_length=160, db_index=True)
+    description = models.TextField(blank=True, default='')
+    is_active = models.BooleanField(default=True, db_index=True)
+    stop_on_reply = models.BooleanField(default=True)
+    stop_on_bounce = models.BooleanField(default=True)
+    owner = models.ForeignKey(
+        'auth.User',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='owned_outreach_sequences',
+    )
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-created_at']
+        verbose_name = 'Outreach Sequence'
+        verbose_name_plural = 'Outreach Sequences'
+
+    def save(self, *args, **kwargs):
+        if not self.id:
+            self.id = f"oseq-{uuid.uuid4().hex[:10]}"
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return f"{self.name} (active={self.is_active})"
+
+
+class OutreachSequenceStep(models.Model):
+    """Single step inside an OutreachSequence; reuses CRMEmailTemplate when linked."""
+    CHANNEL_CHOICES = [
+        ('email', 'Email'),
+        ('manual_call', 'Manual Call'),
+        ('manual_whatsapp', 'Manual WhatsApp'),
+        ('manual_linkedin', 'Manual LinkedIn'),
+    ]
+
+    id = models.CharField(max_length=64, primary_key=True, editable=False)
+    sequence = models.ForeignKey(OutreachSequence, on_delete=models.CASCADE, related_name='steps')
+    step_order = models.PositiveSmallIntegerField()
+    channel = models.CharField(max_length=24, choices=CHANNEL_CHOICES, default='email')
+    delay_days = models.PositiveIntegerField(default=0)
+    subject_template = models.CharField(max_length=255, blank=True, default='')
+    body_template = models.TextField(blank=True, default='')
+    email_template = models.ForeignKey(
+        CRMEmailTemplate,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='outreach_steps',
+    )
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['sequence', 'step_order']
+        verbose_name = 'Outreach Sequence Step'
+        verbose_name_plural = 'Outreach Sequence Steps'
+        constraints = [
+            models.UniqueConstraint(
+                fields=['sequence', 'step_order'],
+                name='unique_outreach_sequence_step_order',
+            ),
+            CheckConstraint(
+                condition=Q(step_order__gte=1),
+                name='outreach_step_order_positive',
+            ),
+        ]
+
+    def clean(self):
+        from .email_templates import validate_template_syntax
+        from django.core.exceptions import ValidationError
+        if self.subject_template or self.body_template:
+            errs = validate_template_syntax(self.subject_template, self.body_template)
+            if errs:
+                raise ValidationError({'body_template': errs[0]})
+
+    def save(self, *args, **kwargs):
+        if not self.id:
+            self.id = f"ostp-{uuid.uuid4().hex[:10]}"
+        self.full_clean()
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return f"{self.sequence_id} step {self.step_order} ({self.channel}, +{self.delay_days}d)"
+
+
+class OutreachSequenceEnrollment(models.Model):
+    """Per-prospect state machine inside an OutreachSequence."""
+    STATUS_CHOICES = [
+        ('Pending', 'Pending'),
+        ('Active', 'Active'),
+        ('Paused', 'Paused'),
+        ('Replied', 'Replied'),
+        ('Completed', 'Completed'),
+        ('Stopped', 'Stopped'),
+        ('Bounced', 'Bounced'),
+        ('Unsubscribed', 'Unsubscribed'),
+    ]
+
+    id = models.CharField(max_length=64, primary_key=True, editable=False)
+    sequence = models.ForeignKey(OutreachSequence, on_delete=models.PROTECT, related_name='enrollments')
+    campaign = models.ForeignKey(
+        OutreachCampaign,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='enrollments',
+    )
+    prospect = models.ForeignKey(OutreachProspect, on_delete=models.PROTECT, related_name='sequence_enrollments')
+    current_step_order = models.PositiveSmallIntegerField(default=0)
+    status = models.CharField(max_length=24, choices=STATUS_CHOICES, default='Pending', db_index=True)
+    next_send_at = models.DateTimeField(null=True, blank=True, db_index=True)
+    last_step_sent_at = models.DateTimeField(null=True, blank=True)
+    stopped_reason = models.CharField(max_length=255, blank=True, default='')
+    enrolled_by = models.CharField(max_length=128, default='System')
+    enrolled_at = models.DateTimeField(auto_now_add=True, db_index=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-enrolled_at']
+        verbose_name = 'Outreach Sequence Enrollment'
+        verbose_name_plural = 'Outreach Sequence Enrollments'
+        indexes = [
+            Index(fields=['status', 'next_send_at']),
+            Index(fields=['campaign', 'status']),
+        ]
+        constraints = [
+            models.UniqueConstraint(
+                fields=['sequence', 'prospect'],
+                name='unique_outreach_sequence_prospect',
+            ),
+        ]
+
+    def save(self, *args, **kwargs):
+        if not self.id:
+            self.id = f"oenr-{uuid.uuid4().hex[:10]}"
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return f"{self.sequence_id} <- {self.prospect_id} ({self.status} @ step {self.current_step_order})"
+
+
+class OutreachEmailThread(models.Model):
+    """Email thread container tracking provider thread IDs and linked CRM records."""
+    id = models.CharField(max_length=64, primary_key=True, editable=False)
+    provider = models.CharField(max_length=32, default='none', db_index=True)
+    provider_thread_id = models.CharField(max_length=255, blank=True, default='', db_index=True)
+    subject = models.CharField(max_length=255, blank=True, default='')
+    prospect = models.ForeignKey(
+        OutreachProspect,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name='email_threads',
+    )
+    lead = models.ForeignKey(CRMLead, on_delete=models.SET_NULL, null=True, blank=True, related_name='outreach_threads')
+    client = models.ForeignKey(CRMClient, on_delete=models.SET_NULL, null=True, blank=True, related_name='outreach_threads')
+    last_message_at = models.DateTimeField(null=True, blank=True, db_index=True)
+    message_count = models.PositiveIntegerField(default=0)
+    has_reply = models.BooleanField(default=False, db_index=True)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-last_message_at', '-created_at']
+        verbose_name = 'Outreach Email Thread'
+        verbose_name_plural = 'Outreach Email Threads'
+        constraints = [
+            CheckConstraint(
+                condition=Q(prospect__isnull=False) | Q(lead__isnull=False) | Q(client__isnull=False),
+                name='outreach_thread_requires_contact',
+            ),
+            models.UniqueConstraint(
+                fields=['provider', 'provider_thread_id'],
+                condition=~Q(provider_thread_id=''),
+                name='unique_outreach_provider_thread',
+            ),
+        ]
+
+    def save(self, *args, **kwargs):
+        if not self.id:
+            self.id = f"othr-{uuid.uuid4().hex[:10]}"
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return f"Thread {self.id}: {self.subject[:50]}"
+
+
+class OutreachEmailMessage(models.Model):
+    """
+    Outreach email metadata & delivery ledger (outbound and inbound reply refs).
+    Kept separate from CRMEmailLog so outreach volume does not crowd 1:1 CRM mail,
+    while allowing optional linkage to CRMEmailLog when shared.
+    """
+    DIRECTION_CHOICES = [
+        ('outbound', 'Outbound'),
+        ('inbound', 'Inbound'),
+    ]
+
+    DELIVERY_STATUS_CHOICES = [
+        ('queued', 'Queued'),
+        ('accepted', 'Accepted by Provider'),
+        ('delivered', 'Delivered'),
+        ('opened', 'Opened'),
+        ('replied', 'Replied'),
+        ('bounced', 'Bounced'),
+        ('complained', 'Spam Complaint'),
+        ('failed', 'Failed'),
+        ('suppressed', 'Suppressed'),
+        ('not_configured', 'Not Configured'),
+    ]
+
+    id = models.CharField(max_length=64, primary_key=True, editable=False)
+    thread = models.ForeignKey(OutreachEmailThread, on_delete=models.CASCADE, related_name='messages')
+    prospect = models.ForeignKey(
+        OutreachProspect,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name='email_messages',
+    )
+    campaign = models.ForeignKey(
+        OutreachCampaign,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='email_messages',
+    )
+    enrollment = models.ForeignKey(
+        OutreachSequenceEnrollment,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='email_messages',
+    )
+    step = models.ForeignKey(
+        OutreachSequenceStep,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='email_messages',
+    )
+    crm_email_log = models.ForeignKey(
+        CRMEmailLog,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='outreach_messages',
+    )
+    direction = models.CharField(max_length=16, choices=DIRECTION_CHOICES, default='outbound', db_index=True)
+    sender_email = models.CharField(max_length=255, blank=True, default='')
+    recipient_email = models.EmailField()
+    recipient_email_normalized = models.EmailField(db_index=True)
+    subject = models.CharField(max_length=255)
+    body_text = models.TextField(blank=True, default='')
+    provider = models.CharField(max_length=32, default='none', db_index=True)
+    provider_message_id = models.CharField(max_length=255, blank=True, default='', db_index=True)
+    in_reply_to_message_id = models.CharField(max_length=255, blank=True, default='')
+    delivery_status = models.CharField(max_length=24, choices=DELIVERY_STATUS_CHOICES, default='queued', db_index=True)
+    status_evidence = models.CharField(max_length=255, blank=True, default='')
+    error_message = models.TextField(blank=True, default='')
+    idempotency_key = models.CharField(max_length=180, null=True, blank=True, unique=True)
+    sent_at = models.DateTimeField(null=True, blank=True, db_index=True)
+    received_at = models.DateTimeField(null=True, blank=True, db_index=True)
+    created_by = models.CharField(max_length=128, default='System')
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        ordering = ['-created_at']
+        verbose_name = 'Outreach Email Message'
+        verbose_name_plural = 'Outreach Email Messages'
+        indexes = [
+            Index(fields=['direction', 'delivery_status', 'created_at']),
+            Index(fields=['recipient_email_normalized', 'created_at']),
+            Index(fields=['campaign', 'delivery_status']),
+        ]
+        constraints = [
+            models.UniqueConstraint(
+                fields=['provider', 'provider_message_id'],
+                condition=~Q(provider_message_id=''),
+                name='unique_outreach_provider_message_id',
+            ),
+            CheckConstraint(
+                condition=Q(recipient_email_normalized__contains='@'),
+                name='valid_outreach_msg_recipient_email',
+            ),
+        ]
+
+    def clean(self):
+        from .outreach_utils import normalize_email
+        norm = normalize_email(self.recipient_email)
+        self.recipient_email = norm
+        self.recipient_email_normalized = norm
+
+    def save(self, *args, **kwargs):
+        from .outreach_utils import normalize_email
+        if not self.id:
+            self.id = f"omsg-{uuid.uuid4().hex[:10]}"
+        norm = normalize_email(self.recipient_email)
+        self.recipient_email = norm
+        self.recipient_email_normalized = norm
+        self.full_clean()
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return f"[{self.direction}/{self.delivery_status}] {self.subject[:40]} -> {self.recipient_email_normalized}"
+
+
+class OutreachConsentRecord(models.Model):
+    """Tracks lawful basis, consent status, source, and evidence for outreach compliance."""
+    LAWFUL_BASIS_CHOICES = [
+        ('legitimate_interest', 'Legitimate Interest'),
+        ('explicit_opt_in', 'Explicit Opt-In'),
+        ('existing_inquiry', 'Existing Inquiry'),
+        ('existing_client', 'Existing Client'),
+        ('manual_referral', 'Manual Referral'),
+        ('unknown', 'Unknown'),
+    ]
+
+    CONSENT_STATUS_CHOICES = [
+        ('granted', 'Granted'),
+        ('implied', 'Implied'),
+        ('pending', 'Pending'),
+        ('withdrawn', 'Withdrawn'),
+        ('denied', 'Denied'),
+    ]
+
+    id = models.CharField(max_length=64, primary_key=True, editable=False)
+    prospect = models.ForeignKey(
+        OutreachProspect,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='consent_records',
+    )
+    email_normalized = models.EmailField(db_index=True)
+    lawful_basis = models.CharField(max_length=32, choices=LAWFUL_BASIS_CHOICES, default='unknown', db_index=True)
+    consent_status = models.CharField(max_length=24, choices=CONSENT_STATUS_CHOICES, default='pending', db_index=True)
+    source = models.CharField(max_length=128, blank=True, default='')
+    evidence_note = models.TextField(blank=True, default='')
+    captured_by = models.CharField(max_length=128, default='System')
+    captured_at = models.DateTimeField()
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        ordering = ['-captured_at', '-created_at']
+        verbose_name = 'Outreach Consent Record'
+        verbose_name_plural = 'Outreach Consent Records'
+        indexes = [
+            Index(fields=['email_normalized', 'consent_status']),
+        ]
+        constraints = [
+            CheckConstraint(
+                condition=Q(email_normalized__contains='@'),
+                name='valid_outreach_consent_email',
+            ),
+        ]
+
+    def clean(self):
+        from .outreach_utils import normalize_email
+        self.email_normalized = normalize_email(self.email_normalized)
+
+    def save(self, *args, **kwargs):
+        from .outreach_utils import normalize_email
+        if not self.id:
+            self.id = f"ocns-{uuid.uuid4().hex[:10]}"
+        self.email_normalized = normalize_email(self.email_normalized)
+        self.full_clean()
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return f"{self.email_normalized}: {self.lawful_basis} ({self.consent_status})"
+
+
+class OutreachSuppression(models.Model):
+    """
+    Persistent global Do-Not-Contact / unsubscribe / bounce suppression list.
+    Checked synchronously before every outreach send across all campaigns.
+    """
+    REASON_CHOICES = [
+        ('unsubscribed', 'Unsubscribed'),
+        ('hard_bounce', 'Hard Bounce'),
+        ('spam_complaint', 'Spam Complaint'),
+        ('manual_dnc', 'Manual Do-Not-Contact'),
+        ('existing_client_hold', 'Existing Client Hold'),
+        ('gdpr_erasure', 'GDPR / CCPA Erasure'),
+    ]
+
+    id = models.CharField(max_length=64, primary_key=True, editable=False)
+    email_normalized = models.EmailField(unique=True, db_index=True)
+    reason = models.CharField(max_length=32, choices=REASON_CHOICES, default='unsubscribed', db_index=True)
+    source = models.CharField(max_length=128, blank=True, default='System')
+    is_active = models.BooleanField(default=True, db_index=True)
+    notes = models.TextField(blank=True, default='')
+    prospect = models.ForeignKey(
+        OutreachProspect,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='suppression_entries',
+    )
+    created_by = models.CharField(max_length=128, default='System')
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-created_at']
+        verbose_name = 'Outreach Suppression Entry'
+        verbose_name_plural = 'Outreach Suppression List'
+        indexes = [
+            Index(fields=['is_active', 'reason']),
+        ]
+        constraints = [
+            CheckConstraint(
+                condition=Q(email_normalized__contains='@'),
+                name='valid_outreach_suppression_email',
+            ),
+        ]
+
+    def clean(self):
+        from .outreach_utils import normalize_email
+        self.email_normalized = normalize_email(self.email_normalized)
+
+    def save(self, *args, **kwargs):
+        from .outreach_utils import normalize_email
+        if not self.id:
+            self.id = f"osup-{uuid.uuid4().hex[:10]}"
+        self.email_normalized = normalize_email(self.email_normalized)
+        self.full_clean()
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return f"SUPPRESSED({self.is_active}) {self.email_normalized} [{self.reason}]"
+
+
+class OutreachWebhookEvent(models.Model):
+    """Idempotent ledger for provider email/delivery/bounce/reply webhooks."""
+    STATUS_CHOICES = [
+        ('pending', 'Pending'),
+        ('processed', 'Processed'),
+        ('ignored_duplicate', 'Ignored Duplicate'),
+        ('failed', 'Failed'),
+        ('rejected_signature', 'Rejected Signature'),
+    ]
+
+    id = models.CharField(max_length=64, primary_key=True, editable=False)
+    provider = models.CharField(max_length=32, db_index=True)
+    event_id = models.CharField(max_length=180, db_index=True)
+    event_type = models.CharField(max_length=64, db_index=True)
+    signature_verified = models.BooleanField(default=False, db_index=True)
+    processing_status = models.CharField(max_length=24, choices=STATUS_CHOICES, default='pending', db_index=True)
+    payload_summary = models.JSONField(default=dict, blank=True)
+    error_message = models.TextField(blank=True, default='')
+    related_message = models.ForeignKey(
+        OutreachEmailMessage,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='webhook_events',
+    )
+    received_at = models.DateTimeField(auto_now_add=True, db_index=True)
+    processed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ['-received_at']
+        verbose_name = 'Outreach Webhook Event'
+        verbose_name_plural = 'Outreach Webhook Events'
+        indexes = [
+            Index(fields=['processing_status', 'received_at']),
+        ]
+        constraints = [
+            models.UniqueConstraint(
+                fields=['provider', 'event_id'],
+                name='unique_outreach_webhook_provider_event',
+            ),
+        ]
+
+    def save(self, *args, **kwargs):
+        if not self.id:
+            self.id = f"owhk-{uuid.uuid4().hex[:10]}"
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return f"[{self.provider}:{self.event_type}] {self.event_id} ({self.processing_status})"
+
+
+class OutreachAuditEvent(models.Model):
+    """Append-only audit trail for Outreach actions. Deletion is blocked."""
+    id = models.CharField(max_length=64, primary_key=True, editable=False)
+    action = models.CharField(max_length=64, db_index=True)
+    summary = models.TextField()
+    actor = models.CharField(max_length=128, default='System', db_index=True)
+    prospect = models.ForeignKey(
+        OutreachProspect,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='audit_events',
+    )
+    campaign = models.ForeignKey(
+        OutreachCampaign,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='audit_events',
+    )
+    sequence = models.ForeignKey(
+        OutreachSequence,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='audit_events',
+    )
+    lead = models.ForeignKey(
+        CRMLead,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='outreach_audit_events',
+    )
+    client = models.ForeignKey(
+        CRMClient,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='outreach_audit_events',
+    )
+    metadata = models.JSONField(default=dict, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        ordering = ['-created_at']
+        verbose_name = 'Outreach Audit Event'
+        verbose_name_plural = 'Outreach Audit Events'
+        indexes = [
+            Index(fields=['action', 'created_at']),
+            Index(fields=['prospect', 'created_at']),
+            Index(fields=['campaign', 'created_at']),
+        ]
+
+    def delete(self, *args, **kwargs):
+        raise PermissionError("Security Rule Violation: Outreach audit events are append-only and cannot be deleted.")
+
+    def save(self, *args, **kwargs):
+        if not self.id:
+            self.id = f"oaud-{uuid.uuid4().hex[:10]}"
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return f"[{self.action}] {self.actor}: {self.summary[:50]}"
 
 
 

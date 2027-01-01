@@ -13,6 +13,7 @@ import {
   History,
   Settings,
 } from 'lucide-react';
+import { OUTREACH_SECTION_MAP, OUTREACH_TAB_PREFIX } from '../outreach/outreachConfig';
 
 export const CRM_TAB_PREFIX = 'crm:';
 
@@ -175,10 +176,25 @@ export function resolveAdminTabFromPath(pathname) {
     return `crm:${slug || 'overview'}`;
   }
 
+  if (clean === '/admin/outreach' || clean === '/admin/outreach/overview') {
+    return `${OUTREACH_TAB_PREFIX}overview`;
+  }
+  if (clean.startsWith('/admin/outreach/')) {
+    const slug = clean.slice('/admin/outreach/'.length).split('/')[0];
+    if (OUTREACH_SECTION_MAP[slug]) {
+      return `${OUTREACH_TAB_PREFIX}${slug}`;
+    }
+    return `${OUTREACH_TAB_PREFIX}${slug || 'overview'}`;
+  }
+
   return 'overview';
 }
 
 export function resolvePathFromAdminTab(tabId) {
+  if (tabId && tabId.startsWith(OUTREACH_TAB_PREFIX)) {
+    const slug = tabId.slice(OUTREACH_TAB_PREFIX.length);
+    return OUTREACH_SECTION_MAP[slug]?.path || `/admin/outreach/${slug}`;
+  }
   if (tabId && tabId.startsWith(CRM_TAB_PREFIX)) {
     const slug = tabId.slice(CRM_TAB_PREFIX.length);
     return CRM_SECTION_MAP[slug]?.path || `/admin/crm/${slug}`;

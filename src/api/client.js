@@ -1055,6 +1055,15 @@ class ApiClient {
       body: { email },
     });
   }
+
+  // --- Outreach Foundation APIs (additive, server RBAC enforced) ---
+  async getOutreachOverview() {
+    return this.request('/crm/outreach/overview/', { method: 'GET' });
+  }
+
+  async getOutreachSection(slug) {
+    return this.request(`/crm/outreach/sections/${encodeURIComponent(slug)}/`, { method: 'GET' });
+  }
 }
 
 export const apiClient = new ApiClient();

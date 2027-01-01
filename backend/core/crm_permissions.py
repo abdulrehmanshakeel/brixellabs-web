@@ -98,6 +98,78 @@ CRM_SECTIONS = {
     },
 }
 
+OUTREACH_SECTIONS = {
+    'overview': {
+        'title': 'Outreach Overview',
+        'subtitle': 'Workspace snapshot, sending readiness, and linked CRM records.',
+        'description': 'Central entry point for BrixelLabs outbound outreach — strictly separate from inbound CRM records until promoted.',
+    },
+    'prospects': {
+        'title': 'Prospects',
+        'subtitle': 'Target contacts, company metadata, deduplication status, and Lead linking.',
+        'description': 'Cold and imported prospects stay out of CRM Leads until qualified or promoted.',
+    },
+    'campaigns': {
+        'title': 'Campaigns',
+        'subtitle': 'Outreach campaigns, sending caps, schedule windows, and stop rules.',
+        'description': 'All campaigns require explicit activation and honor global suppression lists.',
+    },
+    'sequences': {
+        'title': 'Sequences',
+        'subtitle': 'Multi-step cadences with email templates and manual touchpoint steps.',
+        'description': 'Reuses safe allowlisted {{ variable }} templates from CRM Email.',
+    },
+    'inbox': {
+        'title': 'Inbox',
+        'subtitle': 'Inbound replies and reply-linking status across outreach threads.',
+        'description': 'Inbound mailbox sync/webhooks are not yet configured; manual reply logging will attach here.',
+    },
+    'outbox': {
+        'title': 'Outbox',
+        'subtitle': 'Queued outbound sends, delivery statuses, and suppression blocks.',
+        'description': 'Truthfully separates queued, accepted, delivered, bounced, failed, and suppressed states.',
+    },
+    'tasks': {
+        'title': 'Tasks / Follow-ups',
+        'subtitle': 'Outreach-linked manual calls, WhatsApp chats, and LinkedIn reminders.',
+        'description': 'Shares the existing CRMTask table (zero parallel task copies).',
+    },
+    'reports': {
+        'title': 'Reports',
+        'subtitle': 'Verified Outreach database metrics and CRM conversion links.',
+        'description': 'Zero fabricated demo values. Strictly aggregated from real records.',
+    },
+    'ai': {
+        'title': 'AI Integration',
+        'subtitle': 'Masked AI drafting provider status and human-approval guardrails.',
+        'description': 'Disabled by default until an approved AI API key is configured in environment variables.',
+    },
+    'settings': {
+        'title': 'Outreach Settings',
+        'subtitle': 'Kill-switch, sending caps, business hours, suppression policy, and provider status.',
+        'description': 'Secrets remain strictly in environment variables (never stored in the database).',
+    },
+}
+
+OUTREACH_ROLE_ACCESS = {
+    'admin': {
+        'sections': list(OUTREACH_SECTIONS.keys()),
+        'can_write': True,
+    },
+    'sales': {
+        'sections': ['overview', 'prospects', 'campaigns', 'sequences', 'inbox', 'outbox', 'tasks', 'reports'],
+        'can_write': True,
+    },
+    'delivery': {
+        'sections': [],
+        'can_write': False,
+    },
+    'viewer': {
+        'sections': ['overview', 'prospects', 'campaigns', 'sequences', 'reports'],
+        'can_write': False,
+    },
+}
+
 # Canonical permission matrix enforced exclusively on the server
 ROLE_ACCESS_MATRIX = {
     'admin': {
@@ -161,6 +233,7 @@ def get_user_crm_profile(user):
         return None
 
     matrix = ROLE_ACCESS_MATRIX[role]
+    outreach_matrix = OUTREACH_ROLE_ACCESS[role]
     return {
         'user': {
             'id': user.id,
@@ -172,9 +245,43 @@ def get_user_crm_profile(user):
         'role': role,
         'role_label': matrix['label'],
         'allowed_sections': list(matrix['sections']),
+        'allowed_outreach_sections': list(outreach_matrix['sections']),
+        'outreach_can_write': outreach_matrix['can_write'],
         'can_write': matrix['can_write'],
         'can_manage_settings': matrix['can_manage_settings'],
     }
+
+
+def user_can_access_outreach_section(user, section, write=False):
+    role = resolve_crm_role(user)
+    if role is None:
+        return False
+    matrix = OUTREACH_ROLE_ACCESS[role]
+    if section not in matrix['sections']:
+        return False
+    if write and not matrix['can_write']:
+        return False
+    return True
+
+
+class HasOutreachSectionAccess(permissions.BasePermission):
+    """
+    Server-side RBAC check for Outreach endpoints.
+    Views define `outreach_section` attribute or supply `section` URL kwarg.
+    """
+
+    def has_permission(self, request, view):
+        role = resolve_crm_role(request.user)
+        if role is None:
+            return False
+
+        section = getattr(view, 'outreach_section', None) or view.kwargs.get('section')
+        # Unknown section slugs pass authorization only for roles with outreach access so view returns 404
+        if section is None or section not in OUTREACH_SECTIONS:
+            return bool(OUTREACH_ROLE_ACCESS[role]['sections'])
+
+        requires_write = request.method not in permissions.SAFE_METHODS
+        return user_can_access_outreach_section(request.user, section, write=requires_write)
 
 
 def user_can_access_section(user, section, write=False):

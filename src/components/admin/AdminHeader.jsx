@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Menu, ArrowUpRight, Download, Bell, CheckCheck } from 'lucide-react';
 import { apiClient } from '../../api/client';
 import { CRM_SECTION_MAP, CRM_TAB_PREFIX } from './crm/crmConfig';
+import { OUTREACH_SECTION_MAP, OUTREACH_TAB_PREFIX } from './outreach/outreachConfig';
 
 const TAB_INFO = {
   overview: { title: 'Dashboard', subtitle: 'Overview & recent updates' },
@@ -27,11 +28,15 @@ export const AdminHeader = ({
 }) => {
   const isCrmTab = typeof activeTab === 'string' && activeTab.startsWith(CRM_TAB_PREFIX);
   const crmMeta = isCrmTab ? CRM_SECTION_MAP[activeTab.slice(CRM_TAB_PREFIX.length)] : null;
-  const currentInfo = crmMeta
-    ? { title: crmMeta.label, subtitle: crmMeta.subtitle }
-    : activeTab === 'crm:notifications'
-      ? { title: 'Notifications', subtitle: 'In-app alerts scoped to your account' }
-      : TAB_INFO[activeTab] || { title: activeTabTitle || (isCrmTab ? 'CRM' : 'Dashboard'), subtitle: '' };
+  const isOutreachTab = typeof activeTab === 'string' && activeTab.startsWith(OUTREACH_TAB_PREFIX);
+  const outreachMeta = isOutreachTab ? OUTREACH_SECTION_MAP[activeTab.slice(OUTREACH_TAB_PREFIX.length)] : null;
+  const currentInfo = outreachMeta
+    ? { title: outreachMeta.label, subtitle: outreachMeta.subtitle }
+    : crmMeta
+      ? { title: crmMeta.label, subtitle: crmMeta.subtitle }
+      : activeTab === 'crm:notifications'
+        ? { title: 'Notifications', subtitle: 'In-app alerts scoped to your account' }
+        : TAB_INFO[activeTab] || { title: activeTabTitle || (isOutreachTab ? 'Outreach' : isCrmTab ? 'CRM' : 'Dashboard'), subtitle: '' };
   const displayUsername = crmProfile?.user?.username || 'admin';
   const displayInitial = displayUsername.charAt(0).toUpperCase() || 'A';
 

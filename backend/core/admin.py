@@ -6,6 +6,10 @@ from .models import (
     CRMProject, CRMProjectActivity, CRMProjectFile,
     CRMInvoice, CRMPayment, CRMInvoiceActivity,
     CRMAutomationWorkflow, CRMAutomationRun,
+    OutreachCompany, OutreachProspect, OutreachCampaign, OutreachCampaignMember,
+    OutreachSequence, OutreachSequenceStep, OutreachSequenceEnrollment,
+    OutreachEmailThread, OutreachEmailMessage, OutreachConsentRecord,
+    OutreachSuppression, OutreachWebhookEvent, OutreachAuditEvent,
     Service, PortfolioItem, TeamMember, SiteSetting, AuditLog,
 )
 
@@ -216,3 +220,98 @@ class AuditLogAdmin(admin.ModelAdmin):
     list_filter = ('user', 'action')
     search_fields = ('action', 'details', 'user')
     readonly_fields = ('action', 'details', 'user', 'ip_address', 'timestamp')
+
+
+@admin.register(OutreachCompany)
+class OutreachCompanyAdmin(admin.ModelAdmin):
+    list_display = ('name', 'domain_normalized', 'industry', 'country', 'owner', 'linked_client', 'created_at')
+    search_fields = ('name', 'domain_normalized', 'industry')
+    readonly_fields = ('id', 'name_normalized', 'domain_normalized', 'created_at', 'updated_at')
+
+
+@admin.register(OutreachProspect)
+class OutreachProspectAdmin(admin.ModelAdmin):
+    list_display = ('full_name', 'email_normalized', 'company_name', 'stage', 'priority', 'source', 'owner', 'linked_lead', 'created_at')
+    list_filter = ('stage', 'priority', 'source', 'owner')
+    search_fields = ('full_name', 'email_normalized', 'company_name', 'role_title')
+    readonly_fields = ('id', 'email_normalized', 'created_at', 'updated_at')
+
+
+@admin.register(OutreachCampaign)
+class OutreachCampaignAdmin(admin.ModelAdmin):
+    list_display = ('name', 'status', 'daily_send_cap', 'stop_on_reply', 'owner', 'created_at')
+    list_filter = ('status', 'stop_on_reply', 'require_manual_approval')
+    search_fields = ('name', 'description')
+    readonly_fields = ('id', 'created_at', 'updated_at')
+
+
+@admin.register(OutreachCampaignMember)
+class OutreachCampaignMemberAdmin(admin.ModelAdmin):
+    list_display = ('campaign', 'prospect', 'status', 'source', 'added_at')
+    list_filter = ('status',)
+    readonly_fields = ('id', 'added_at', 'updated_at')
+
+
+@admin.register(OutreachSequence)
+class OutreachSequenceAdmin(admin.ModelAdmin):
+    list_display = ('name', 'campaign', 'is_active', 'stop_on_reply', 'created_at')
+    list_filter = ('is_active',)
+    readonly_fields = ('id', 'created_at', 'updated_at')
+
+
+@admin.register(OutreachSequenceStep)
+class OutreachSequenceStepAdmin(admin.ModelAdmin):
+    list_display = ('sequence', 'step_order', 'channel', 'delay_days', 'is_active')
+    list_filter = ('channel', 'is_active')
+    readonly_fields = ('id', 'created_at', 'updated_at')
+
+
+@admin.register(OutreachSequenceEnrollment)
+class OutreachSequenceEnrollmentAdmin(admin.ModelAdmin):
+    list_display = ('sequence', 'prospect', 'current_step_order', 'status', 'next_send_at', 'enrolled_at')
+    list_filter = ('status',)
+    readonly_fields = ('id', 'enrolled_at', 'updated_at')
+
+
+@admin.register(OutreachEmailThread)
+class OutreachEmailThreadAdmin(admin.ModelAdmin):
+    list_display = ('id', 'provider', 'subject', 'prospect', 'lead', 'client', 'message_count', 'has_reply', 'last_message_at')
+    list_filter = ('provider', 'has_reply')
+    readonly_fields = ('id', 'created_at', 'updated_at')
+
+
+@admin.register(OutreachEmailMessage)
+class OutreachEmailMessageAdmin(admin.ModelAdmin):
+    list_display = ('id', 'direction', 'delivery_status', 'recipient_email_normalized', 'provider', 'provider_message_id', 'sent_at')
+    list_filter = ('direction', 'delivery_status', 'provider')
+    search_fields = ('recipient_email_normalized', 'subject', 'provider_message_id')
+    readonly_fields = ('id', 'recipient_email_normalized', 'created_at')
+
+
+@admin.register(OutreachConsentRecord)
+class OutreachConsentRecordAdmin(admin.ModelAdmin):
+    list_display = ('email_normalized', 'lawful_basis', 'consent_status', 'source', 'captured_at')
+    list_filter = ('lawful_basis', 'consent_status')
+    readonly_fields = ('id', 'created_at')
+
+
+@admin.register(OutreachSuppression)
+class OutreachSuppressionAdmin(admin.ModelAdmin):
+    list_display = ('email_normalized', 'reason', 'is_active', 'source', 'created_at')
+    list_filter = ('reason', 'is_active')
+    search_fields = ('email_normalized', 'source', 'notes')
+    readonly_fields = ('id', 'created_at', 'updated_at')
+
+
+@admin.register(OutreachWebhookEvent)
+class OutreachWebhookEventAdmin(admin.ModelAdmin):
+    list_display = ('provider', 'event_type', 'event_id', 'signature_verified', 'processing_status', 'received_at')
+    list_filter = ('provider', 'event_type', 'signature_verified', 'processing_status')
+    readonly_fields = ('id', 'received_at', 'processed_at')
+
+
+@admin.register(OutreachAuditEvent)
+class OutreachAuditEventAdmin(admin.ModelAdmin):
+    list_display = ('action', 'actor', 'prospect', 'campaign', 'created_at')
+    list_filter = ('action', 'actor')
+    readonly_fields = ('id', 'action', 'summary', 'actor', 'prospect', 'campaign', 'sequence', 'lead', 'client', 'metadata', 'created_at')

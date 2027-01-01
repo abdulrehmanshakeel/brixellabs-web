@@ -271,7 +271,10 @@ class CRMReportsAnalyticsTests(TestCase):
         self.assertEqual(day_r.data['revenue']['cancelled_invoices_excluded'], 0)
 
         # Wide range (>62 days) switches to monthly granularity & folds 'ai agents' into 'AI Agents'
-        wide_r = self.client.get('/api/crm/reports/?date_from=2026-01-01&date_to=2026-12-31')
+        today = timezone.localdate()
+        wide_from = f'{min(2026, today.year)}-01-01'
+        wide_to = f'{max(2026, today.year)}-12-31'
+        wide_r = self.client.get(f'/api/crm/reports/?date_from={wide_from}&date_to={wide_to}')
         self.assertEqual(wide_r.status_code, status.HTTP_200_OK)
         self.assertEqual(wide_r.data['granularity'], 'month')
         ai_entries = [row for row in wide_r.data['popular_services'] if row['service'].lower() == 'ai agents']

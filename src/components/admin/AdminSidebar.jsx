@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import logoImg from '../../assets/logo.webp';
 import { CRM_SECTIONS, CRM_TAB_PREFIX } from './crm/crmConfig';
+import { OUTREACH_SECTIONS, OUTREACH_TAB_PREFIX } from './outreach/outreachConfig';
 
 export const AdminSidebar = ({
   activeTab,
@@ -31,13 +32,21 @@ export const AdminSidebar = ({
   onClose,
 }) => {
   const isCrmActive = typeof activeTab === 'string' && activeTab.startsWith(CRM_TAB_PREFIX);
+  const isOutreachActive = typeof activeTab === 'string' && activeTab.startsWith(OUTREACH_TAB_PREFIX);
   const [isCrmExpanded, setIsCrmExpanded] = useState(true);
+  const [isOutreachExpanded, setIsOutreachExpanded] = useState(isOutreachActive);
 
   useEffect(() => {
     if (isCrmActive) {
       setIsCrmExpanded(true);
     }
   }, [isCrmActive]);
+
+  useEffect(() => {
+    if (isOutreachActive) {
+      setIsOutreachExpanded(true);
+    }
+  }, [isOutreachActive]);
 
   useEffect(() => {
     if (!isOpen) return undefined;
@@ -65,6 +74,14 @@ export const AdminSidebar = ({
   const visibleCrmSections = allowedSet
     ? CRM_SECTIONS.filter((sec) => allowedSet.has(sec.slug))
     : CRM_SECTIONS.filter((sec) => sec.slug === 'overview');
+
+  const allowedOutreachSet = Array.isArray(crmProfile?.allowed_outreach_sections)
+    ? new Set(crmProfile.allowed_outreach_sections)
+    : null;
+
+  const visibleOutreachSections = allowedOutreachSet
+    ? OUTREACH_SECTIONS.filter((sec) => allowedOutreachSet.has(sec.slug))
+    : OUTREACH_SECTIONS.filter((sec) => sec.slug === 'overview');
 
   const handleNavClick = (tabId) => {
     setActiveTab(tabId);
@@ -219,6 +236,66 @@ export const AdminSidebar = ({
                 </ul>
               ) : null}
             </div>
+
+            {/* Outreach Navigation Group (Additive, permission-aware; server enforces RBAC) */}
+            {visibleOutreachSections.length > 0 ? (
+              <div className="pt-3 mt-3 border-t border-white/[0.06]">
+                <button
+                  type="button"
+                  onClick={() => setIsOutreachExpanded((prev) => !prev)}
+                  aria-expanded={isOutreachExpanded}
+                  aria-controls="admin-outreach-submenu"
+                  className="w-full flex items-center justify-between px-3 py-1.5 rounded-lg text-[11px] font-semibold uppercase tracking-wider text-[#2DD8C9] hover:bg-[#0A1E2B] focus:outline-none focus:ring-2 focus:ring-[#2DD8C9] transition-colors cursor-pointer"
+                >
+                  <span className="inline-flex items-center gap-1.5">
+                    <span>Outreach</span>
+                    {crmAuthError && !crmProfile ? (
+                      <Lock className="w-3 h-3 text-amber-300" aria-label="Server sign-in required" />
+                    ) : null}
+                  </span>
+                  <ChevronDown
+                    className={`w-3.5 h-3.5 transition-transform duration-150 ${
+                      isOutreachExpanded ? 'rotate-0' : '-rotate-90'
+                    }`}
+                    aria-hidden="true"
+                  />
+                </button>
+
+                {isOutreachExpanded ? (
+                  <ul id="admin-outreach-submenu" className="mt-1 space-y-0.5 pl-1" aria-label="Outreach navigation">
+                    {visibleOutreachSections.map((sec) => {
+                      const IconComp = sec.icon;
+                      const isActive = activeTab === sec.tabId;
+
+                      return (
+                        <li key={sec.tabId}>
+                          <button
+                            type="button"
+                            onClick={() => handleNavClick(sec.tabId)}
+                            aria-current={isActive ? 'page' : undefined}
+                            className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium transition-colors cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#2DD8C9] ${
+                              isActive
+                                ? 'bg-[#0A1E2B] text-[#2DD8C9] font-semibold border border-[#2DD8C9]/30'
+                                : 'text-slate-300 hover:text-white hover:bg-white/[0.04] border border-transparent'
+                            }`}
+                          >
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              <IconComp
+                                className={`w-3.5 h-3.5 shrink-0 ${
+                                  isActive ? 'text-[#2DD8C9]' : 'text-slate-300'
+                                }`}
+                                aria-hidden="true"
+                              />
+                              <span className="truncate">{sec.shortLabel}</span>
+                            </div>
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                ) : null}
+              </div>
+            ) : null}
           </nav>
         </div>
 

@@ -97,6 +97,10 @@ from .crm_settings_audit_views import (
     CRMAuditLogListView,
     CRMSettingsView,
 )
+from .outreach_views import (
+    OutreachOverviewView,
+    OutreachSectionView,
+)
 from .crm_views import (
     CRMLeadDetailView,
     CRMLeadDuplicateCheckView,
@@ -195,6 +199,10 @@ urlpatterns = [
     path('crm/audit-logs/', CRMAuditLogListView.as_view(), name='crm-audit-logs'),
     path('crm/settings/', CRMSettingsView.as_view(), name='crm-settings'),
     path('crm/sections/<slug:section>/', CRMSectionFoundationView.as_view(), name='crm-section-foundation'),
+
+    # Outreach Foundation (additive, permission-enforced, zero secrets exposed)
+    path('crm/outreach/overview/', OutreachOverviewView.as_view(), name='outreach-overview'),
+    path('crm/outreach/sections/<slug:section>/', OutreachSectionView.as_view(), name='outreach-section'),
 
     # High-Performance Cache Diagnostics
     path('cache/metrics/', CacheMetricsView.as_view(), name='cache-metrics'),
