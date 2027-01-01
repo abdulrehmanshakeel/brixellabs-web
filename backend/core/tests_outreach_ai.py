@@ -69,6 +69,29 @@ class OutreachAITests(APITestCase):
         bad = self.client.put('/api/crm/outreach/ai/', {'openai_api_key': 'sk-fake'}, format='json')
         self.assertEqual(bad.status_code, 400)
 
+    def test_qa_regressions_strict_validation_and_audit_log_mirror(self):
+        from .models import AuditLog, OutreachAuditEvent
+
+        self.client.force_authenticate(user=self.admin)
+        for bad in (
+            {'enabled': 'false'},
+            {'allow_mailbox_upload': 'false'},
+            {'daily_call_limit': 'abc'},
+            {'daily_call_limit': True},
+            {'timeout_seconds': None},
+            {'max_retries': 1.5},
+        ):
+            r = self.client.patch('/api/crm/outreach/ai/', bad, format='json')
+            self.assertEqual(r.status_code, 400, f'Expected 400 for {bad}')
+
+        ok = self.client.patch('/api/crm/outreach/ai/', {
+            'provider': 'gemini', 'enabled': False, 'allow_mailbox_upload': False, 'daily_call_limit': 25,
+        }, format='json')
+        self.assertEqual(ok.status_code, 200)
+        self.assertEqual(ok.data['config']['provider'], 'gemini')
+        self.assertTrue(OutreachAuditEvent.objects.filter(action='ai_config_updated').exists())
+        self.assertTrue(AuditLog.objects.filter(action='Outreach AI Config Updated').exists())
+
     def test_missing_key_privacy_guard_and_prompt_injection(self):
         save_ai_config({'provider': 'openai', 'enabled': True, 'allow_mailbox_upload': False, 'daily_call_limit': 50, 'max_retries': 1, 'timeout_seconds': 10})
         # Missing key -> 503

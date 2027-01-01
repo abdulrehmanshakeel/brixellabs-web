@@ -187,6 +187,15 @@ def _save_account(data):
     return obj.updated_at.isoformat()
 
 
+def _compute_effective_status(account, env):
+    status_val = account['connection_status']
+    if status_val == 'disconnected':
+        return 'disconnected'
+    if env['detected_outgoing_configured']:
+        return 'sandbox_only' if account['sandbox_mode'] else 'env_configured'
+    return 'not_configured'
+
+
 class OutreachEmailAccountsView(APIView):
     """Get or update non-secret Outreach email account settings (CRM Admin only)."""
 
@@ -196,13 +205,7 @@ class OutreachEmailAccountsView(APIView):
     def get(self, request):
         account, updated_at = _load_account()
         env = _env_readiness()
-        # Surface truthful connection status without mutating stored metadata
-        effective_status = account['connection_status']
-        if effective_status != 'disconnected':
-            if env['detected_outgoing_configured']:
-                effective_status = 'sandbox_only' if account['sandbox_mode'] else 'env_configured'
-            else:
-                effective_status = 'not_configured'
+        effective_status = _compute_effective_status(account, env)
         return Response({
             'account': {**account, 'effective_status': effective_status},
             'updated_at': updated_at,
@@ -254,12 +257,11 @@ class OutreachEmailAccountsView(APIView):
                 updated[email_field] = val
         if 'signature_text' in payload:
             updated['signature_text'] = str(payload['signature_text'] or '')[:2000]
-        if 'sandbox_mode' in payload:
-            updated['sandbox_mode'] = bool(payload['sandbox_mode'])
-        if 'outgoing_enabled' in payload:
-            updated['outgoing_enabled'] = bool(payload['outgoing_enabled'])
-        if 'incoming_enabled' in payload:
-            updated['incoming_enabled'] = bool(payload['incoming_enabled'])
+        for bool_field in ('sandbox_mode', 'outgoing_enabled', 'incoming_enabled'):
+            if bool_field in payload:
+                if not isinstance(payload[bool_field], bool):
+                    return Response({'detail': f"'{bool_field}' must be a boolean."}, status=status.HTTP_400_BAD_REQUEST)
+                updated[bool_field] = payload[bool_field]
 
         if 'domain_auth' in payload and isinstance(payload['domain_auth'], dict):
             da = payload['domain_auth']
@@ -272,9 +274,17 @@ class OutreachEmailAccountsView(APIView):
                         return Response({'detail': f"Invalid {rec} status '{val}'."}, status=status.HTTP_400_BAD_REQUEST)
                     updated['domain_auth'][rec] = val
 
-        # Reconnecting after disconnect requires explicit status or stays disconnected safely
+        env = _env_readiness()
+        # Reconnecting after disconnect NEVER fakes configured status when env credentials are absent
         if updated['connection_status'] == 'disconnected' and (updated['outgoing_enabled'] or updated['incoming_enabled']):
-            updated['connection_status'] = 'sandbox_only' if updated['sandbox_mode'] else 'env_configured'
+            has_real_creds = (
+                (updated['outgoing_enabled'] and env['detected_outgoing_configured'])
+                or (updated['incoming_enabled'] and env['incoming_sync_available'])
+            )
+            if has_real_creds:
+                updated['connection_status'] = 'sandbox_only' if updated['sandbox_mode'] else 'env_configured'
+            else:
+                updated['connection_status'] = 'not_configured'
             updated['disconnected_at'] = None
 
         updated_at = _save_account(updated)
@@ -285,9 +295,9 @@ class OutreachEmailAccountsView(APIView):
             ip_address=_get_client_ip(request),
         )
         return Response({
-            'account': updated,
+            'account': {**updated, 'effective_status': _compute_effective_status(updated, env)},
             'updated_at': updated_at,
-            'environment': _env_readiness(),
+            'environment': env,
         })
 
 
@@ -325,6 +335,8 @@ class OutreachEmailAccountTestView(APIView):
             warnings.append('SMTP supports outgoing mail only — it cannot sync incoming replies or track inbox bounces.')
         if not env['incoming_sync_available']:
             warnings.append('Incoming inbox sync is not configured (requires IMAP or Gmail/Graph OAuth credentials).')
+        if account['connection_status'] == 'disconnected':
+            warnings.append('Account metadata is currently marked disconnected. Re-enable outgoing/incoming after approving credentials.')
         if not env['outreach_sending_enabled']:
             warnings.append('OUTREACH_SENDING_ENABLED kill-switch is OFF (safe default). Real sending stays blocked.')
 
@@ -376,7 +388,7 @@ class OutreachEmailAccountDisconnectView(APIView):
         )
         return Response({
             'disconnected': True,
-            'account': account,
+            'account': {**account, 'effective_status': 'disconnected'},
             'note': 'Account disconnected in Outreach metadata. Environment variables remain untouched.',
         })
 
@@ -404,3 +416,4 @@ class OutreachEmailAccountRefreshTokenView(APIView):
             },
             status=status.HTTP_409_CONFLICT,
         )
+

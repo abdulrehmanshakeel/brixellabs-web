@@ -10,7 +10,8 @@ from rest_framework.views import APIView
 
 from .crm_permissions import HasOutreachSectionAccess
 from .crm_settings_audit_views import _has_forbidden_secret_key
-from .models import OutreachEmailThread, OutreachProspect
+from .crm_views import _get_client_ip
+from .models import AuditLog, OutreachEmailThread, OutreachProspect
 from .outreach_ai_service import (
     AIError,
     SUPPORTED_AI_PROVIDERS,
@@ -65,22 +66,31 @@ class OutreachAIConfigView(APIView):
             if p not in valid_providers:
                 return Response({'detail': f"Unsupported provider '{p}'."}, status=status.HTTP_400_BAD_REQUEST)
             cfg['provider'] = p
-        if 'enabled' in payload:
-            cfg['enabled'] = bool(payload['enabled'])
-        if 'allow_mailbox_upload' in payload:
-            cfg['allow_mailbox_upload'] = bool(payload['allow_mailbox_upload'])
-        if 'daily_call_limit' in payload:
-            cfg['daily_call_limit'] = max(1, min(int(payload['daily_call_limit']), 1000))
-        if 'timeout_seconds' in payload:
-            cfg['timeout_seconds'] = max(2, min(int(payload['timeout_seconds']), 30))
-        if 'max_retries' in payload:
-            cfg['max_retries'] = max(0, min(int(payload['max_retries']), 2))
+        for bool_field in ('enabled', 'allow_mailbox_upload'):
+            if bool_field in payload:
+                if not isinstance(payload[bool_field], bool):
+                    return Response({'detail': f"'{bool_field}' must be a boolean."}, status=status.HTTP_400_BAD_REQUEST)
+                cfg[bool_field] = payload[bool_field]
+
+        for int_field, low, high in (
+            ('daily_call_limit', 1, 1000),
+            ('timeout_seconds', 2, 30),
+            ('max_retries', 0, 2),
+        ):
+            if int_field in payload:
+                raw_v = payload[int_field]
+                if isinstance(raw_v, bool) or not isinstance(raw_v, int):
+                    return Response({'detail': f"'{int_field}' must be an integer between {low} and {high}."}, status=status.HTTP_400_BAD_REQUEST)
+                cfg[int_field] = max(low, min(raw_v, high))
 
         saved = save_ai_config(cfg)
-        record_outreach_audit(
-            'ai_config_updated',
-            f"AI config updated: provider={saved['provider']}, enabled={saved['enabled']}, allow_mailbox_upload={saved['allow_mailbox_upload']}.",
-            actor=request.user.username,
+        summary = f"AI config updated: provider={saved['provider']}, enabled={saved['enabled']}, allow_mailbox_upload={saved['allow_mailbox_upload']}."
+        record_outreach_audit('ai_config_updated', summary, actor=request.user.username)
+        AuditLog.objects.create(
+            action='Outreach AI Config Updated',
+            details=summary,
+            user=request.user.username,
+            ip_address=_get_client_ip(request),
         )
         return Response({'config': saved, 'environment': get_ai_env_status()})
 

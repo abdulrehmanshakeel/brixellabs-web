@@ -101,3 +101,40 @@ class OutreachEmailAccountsAPITests(APITestCase):
         rr = self.client.post('/api/crm/outreach/email-accounts/refresh-token/')
         self.assertEqual(rr.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertFalse(rr.data['refreshed'])
+
+    def test_qa_regressions_strict_bools_no_fake_reconnect_and_audit(self):
+        from unittest import mock
+        from core.models import AuditLog
+
+        self.client.force_authenticate(user=self.admin_u)
+        # Non-boolean strings must be rejected with 400 (never coerced bool("false") -> True!)
+        for bad in ({'sandbox_mode': 'false'}, {'outgoing_enabled': 'false'}, {'incoming_enabled': 'yes'}):
+            self.assertEqual(
+                self.client.patch('/api/crm/outreach/email-accounts/', bad, format='json').status_code,
+                status.HTTP_400_BAD_REQUEST,
+            )
+
+        # Disconnect -> test warns about disconnected state -> reconnect WITHOUT env creds stays not_configured
+        disc = self.client.post('/api/crm/outreach/email-accounts/disconnect/')
+        self.assertEqual(disc.data['account']['effective_status'], 'disconnected')
+        test_disc = self.client.post('/api/crm/outreach/email-accounts/test-connection/')
+        self.assertFalse(test_disc.data['email_sent'])
+        self.assertTrue(any('disconnected' in w.lower() for w in test_disc.data['warnings']))
+
+        with mock.patch.dict('os.environ', {'RESEND_API_KEY': '', 'BREVO_API_KEY': '', 'EMAIL_HOST_USER': '', 'EMAIL_HOST_PASSWORD': ''}, clear=False):
+            reconn = self.client.patch('/api/crm/outreach/email-accounts/', {'outgoing_enabled': True}, format='json')
+            self.assertEqual(reconn.status_code, status.HTTP_200_OK)
+            self.assertEqual(reconn.data['account']['connection_status'], 'not_configured')
+            self.assertEqual(reconn.data['account']['effective_status'], 'not_configured')
+
+        # OAuth vars present without interactive consent -> honest 409 (never fakes refresh)
+        with mock.patch.dict('os.environ', {'GOOGLE_OAUTH_CLIENT_ID': 'cid', 'GOOGLE_OAUTH_CLIENT_SECRET': 'csec'}, clear=False):
+            rr = self.client.post('/api/crm/outreach/email-accounts/refresh-token/')
+            self.assertEqual(rr.status_code, status.HTTP_409_CONFLICT)
+            self.assertFalse(rr.data['refreshed'])
+
+        # Audit logs recorded for update, test, and disconnect
+        self.assertTrue(AuditLog.objects.filter(action='Outreach Email Account Disconnected').exists())
+        self.assertTrue(AuditLog.objects.filter(action='Outreach Email Account Tested').exists())
+        self.assertTrue(AuditLog.objects.filter(action='Outreach Email Account Updated').exists())
+
