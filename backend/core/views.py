@@ -1031,18 +1031,6 @@ class AdminDashboardStatsView(APIView):
         return res
 
 
-class CacheMetricsView(APIView):
-    """Diagnostic endpoint to inspect live cache hit/miss ratio (CRM Admin only)."""
-    permission_classes = [IsCRMAdminUser]
-
-    def get(self, request):
-        return Response(get_cache_metrics())
-
-    def delete(self, request):
-        reset_cache_metrics()
-        return Response({'status': 'Cache metrics reset to zero.'})
-
-
 class CustomAuthLoginView(APIView):
     """
     Authenticates admin user credentials and returns JWT Bearer tokens + profile payload.
