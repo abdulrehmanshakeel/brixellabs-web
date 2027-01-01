@@ -319,7 +319,7 @@ def build_campaign_report(campaign):
     Distinguishes `sent` (accepted/delivered/opened/replied) from `provider_confirmed_delivered`.
     Optional open/click counts are explicitly labelled as estimates.
     """
-    msg_qs = OutreachEmailMessage.objects.filter(campaign=campaign, direction='outbound')
+    msg_qs = OutreachEmailMessage.objects.filter(campaign=campaign, direction='outbound', test_mode=False)
     agg = msg_qs.aggregate(
         queued=Count('id', filter=Q(delivery_status__in=('draft', 'scheduled', 'queued', 'sending'))),
         sent=Count('id', filter=Q(delivery_status__in=('accepted', 'delivered', 'opened', 'replied'))),

@@ -758,6 +758,8 @@ class InquiryViewSet(viewsets.ModelViewSet):
         )
         response = HttpResponse(buf.getvalue(), content_type='text/csv; charset=utf-8')
         response['Content-Disposition'] = 'attachment; filename="BrixelLabs_Inquiries.csv"'
+        response['X-Content-Type-Options'] = 'nosniff'
+        response['Cache-Control'] = 'private, no-cache, no-store, must-revalidate'
         return response
 
 
@@ -960,7 +962,22 @@ class AdminDashboardStatsView(APIView):
             }
 
         data, was_cached = get_or_set_cached_data(CACHE_KEY_ADMIN_STATS, CACHE_TTL_STATS, compute_stats)
-        res = Response(data)
+        role = resolve_crm_role(request.user)
+        can_view_inquiries = role in ('admin', 'sales', 'viewer')
+        can_view_audit = role == 'admin'
+
+        kpis = dict(data['kpis'])
+        if not can_view_inquiries:
+            for key in ('totalInquiries', 'newInquiries', 'inReview', 'closedWon', 'urgentInquiries', 'conversionRate'):
+                kpis[key] = None
+
+        projected = {
+            'kpis': kpis,
+            'recentInquiries': data['recentInquiries'] if can_view_inquiries else [],
+            'recentAuditLogs': data['recentAuditLogs'] if can_view_audit else [],
+            'serverTime': data['serverTime'],
+        }
+        res = Response(projected)
         res['X-Cache'] = 'HIT' if was_cached else 'MISS'
         return res
 

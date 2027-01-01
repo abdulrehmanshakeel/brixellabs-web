@@ -46,19 +46,19 @@ from .models import (
     SiteSetting,
 )
 
-SENT_STATUSES = ('queued', 'accepted', 'delivered', 'opened', 'replied')
+SENT_STATUSES = ('accepted', 'delivered', 'opened', 'replied')
 DELIVERY_ISSUE_STATUSES = ('bounced', 'complained', 'failed', 'suppressed', 'not_configured')
 TERMINAL_STAGES = ('Converted', 'Unqualified', 'Unsubscribed', 'Bounced', 'Not Interested', 'Invalid Address', 'Archived')
 
 METRIC_DEFINITIONS = {
-    'total_prospects': 'Distinct OutreachProspect records matching the active date, campaign, and owner filters.',
-    'new_prospects': 'Distinct matching prospects currently in stage New.',
-    'first_outreach_sent': 'Distinct matching prospects with at least 1 outbound email (queued/accepted/delivered/opened/replied). Multiple follow-ups never double-count.',
-    'replies_received': 'Distinct matching prospects with an inbound message, a replied thread, or stage Replied (deduplicated per prospect).',
-    'waiting_for_response': 'Distinct matching prospects sent at least 1 outbound email with no reply yet and not in a terminal stage (Converted, Unqualified, Unsubscribed, Bounced).',
-    'needs_attention': 'Distinct matching prospects requiring review: stage Replied, overdue next_action_at, or outbound delivery issue.',
+    'total_prospects': 'Distinct OutreachProspect records matching the active date, campaign, and owner filters (archived excluded unless include_archived=true).',
+    'new_prospects': 'Distinct matching prospects currently in stage New or New Prospect.',
+    'first_outreach_sent': 'Distinct matching prospects with at least 1 live (non-test-mode) outbound email (accepted/delivered/opened/replied). Queued drafts and multiple follow-ups never double-count.',
+    'replies_received': 'Distinct matching prospects with an inbound message, a replied thread, or stage Replied / Reply Received (deduplicated per prospect).',
+    'waiting_for_response': 'Distinct matching prospects sent at least 1 live outbound email with no reply yet and not in a terminal stage (Converted, Unqualified, Unsubscribed, Bounced, Not Interested, Invalid Address, Archived).',
+    'needs_attention': 'Distinct matching prospects requiring review: stage Needs Attention/Replied, overdue next_action_at, or live outbound delivery issue.',
     'qualified_prospects': 'Distinct matching prospects currently in stage Qualified or Converted.',
-    'delivery_issues': 'Count of outbound OutreachEmailMessage rows with status bounced, complained, failed, suppressed, or not_configured (message-level count).',
+    'delivery_issues': 'Count of live (non-test-mode) outbound OutreachEmailMessage rows with status bounced, complained, failed, suppressed, or not_configured (message-level count).',
 }
 
 
@@ -206,6 +206,7 @@ class OutreachOverviewView(APIView):
         owner_param = (params.get('owner') or '').strip()
         if owner_param.lower() == 'all':
             owner_param = ''
+        include_archived = str(params.get('include_archived') or '').strip().lower() in ('1', 'true', 'yes', 'on')
 
         readiness = _get_outreach_readiness()
         linked = _linked_crm_counts(profile)
@@ -263,6 +264,8 @@ class OutreachOverviewView(APIView):
 
         # Filter prospects (distinct IDs prevent double-counting on joins)
         prospect_qs = OutreachProspect.objects.all()
+        if not include_archived:
+            prospect_qs = prospect_qs.filter(is_archived=False).exclude(stage='Archived')
         if dt_start:
             prospect_qs = prospect_qs.filter(created_at__gte=dt_start)
         if dt_end:
@@ -277,8 +280,12 @@ class OutreachOverviewView(APIView):
 
         prospect_id_subq = prospect_qs.values_list('id', flat=True)
 
-        # Message queryset scoped cleanly to active filters
-        msg_qs = OutreachEmailMessage.objects.filter(direction='outbound')
+        # Message queryset scoped cleanly to active filters (live sends only; exclude test_mode)
+        msg_qs = OutreachEmailMessage.objects.filter(direction='outbound', test_mode=False)
+        if not include_archived:
+            msg_qs = msg_qs.filter(
+                Q(prospect__isnull=True) | (Q(prospect__is_archived=False) & ~Q(prospect__stage='Archived'))
+            )
         if dt_start:
             msg_qs = msg_qs.filter(created_at__gte=dt_start)
         if dt_end:
@@ -293,6 +300,7 @@ class OutreachOverviewView(APIView):
         sent_prospect_ids = set(
             OutreachEmailMessage.objects.filter(
                 direction='outbound',
+                test_mode=False,
                 delivery_status__in=SENT_STATUSES,
                 prospect_id__in=prospect_id_subq,
             )
@@ -320,6 +328,7 @@ class OutreachOverviewView(APIView):
         issue_prospect_ids = set(
             OutreachEmailMessage.objects.filter(
                 direction='outbound',
+                test_mode=False,
                 delivery_status__in=DELIVERY_ISSUE_STATUSES,
                 prospect_id__in=prospect_id_subq,
             )
@@ -383,17 +392,17 @@ class OutreachOverviewView(APIView):
         suppressions_count = OutreachSuppression.objects.filter(is_active=True).count()
         sequences_count = OutreachSequence.objects.count()
 
-        # Campaign snapshot — single annotated query (no N+1!)
+        # Campaign snapshot — single annotated query (no N+1, live sends only!)
         camp_qs = OutreachCampaign.objects.annotate(
             member_count=Count('members', distinct=True),
             sent_count=Count(
                 'email_messages',
-                filter=Q(email_messages__direction='outbound', email_messages__delivery_status__in=SENT_STATUSES),
+                filter=Q(email_messages__direction='outbound', email_messages__test_mode=False, email_messages__delivery_status__in=SENT_STATUSES),
                 distinct=True,
             ),
             issue_count=Count(
                 'email_messages',
-                filter=Q(email_messages__direction='outbound', email_messages__delivery_status__in=DELIVERY_ISSUE_STATUSES),
+                filter=Q(email_messages__direction='outbound', email_messages__test_mode=False, email_messages__delivery_status__in=DELIVERY_ISSUE_STATUSES),
                 distinct=True,
             ),
         ).order_by('-created_at')

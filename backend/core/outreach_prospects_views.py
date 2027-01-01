@@ -1163,6 +1163,7 @@ class OutreachProspectCSVExportView(APIView):
         resp = HttpResponse(buf.getvalue(), content_type='text/csv; charset=utf-8')
         resp['Content-Disposition'] = f'attachment; filename="BrixelLabs_Outreach_Prospects_{timezone.localdate().isoformat()}.csv"'
         resp['X-Content-Type-Options'] = 'nosniff'
+        resp['Cache-Control'] = 'private, no-cache, no-store, must-revalidate'
         return resp
 
 

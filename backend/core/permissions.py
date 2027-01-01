@@ -36,6 +36,9 @@ class InquiryPermission(permissions.BasePermission):
         if action in ('destroy', 'restore') or request.method == 'DELETE':
             return role == 'admin'
 
+        if action == 'export_csv':
+            return role in ('admin', 'sales')
+
         if request.method in permissions.SAFE_METHODS:
             return user_can_access_section(request.user, 'leads', write=False)
 

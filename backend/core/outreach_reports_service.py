@@ -496,6 +496,9 @@ def build_outreach_report(filters, role='admin'):
         chan_qs = chan_qs.filter(owner_id=owner_id)
     elif owner_mode == 'unassigned':
         chan_qs = chan_qs.filter(owner__isnull=True)
+    if sender:
+        sender_prospect_subq = msg_qs.filter(prospect_id__isnull=False).values('prospect_id').distinct()
+        chan_qs = chan_qs.filter(prospect_id__in=Subquery(sender_prospect_subq))
     if channel != 'all':
         chan_qs = chan_qs.filter(channel=channel)
     if start_dt:
@@ -541,6 +544,9 @@ def build_outreach_report(filters, role='admin'):
         seq_log_qs = seq_log_qs.filter(Q(sequence__owner_id=owner_id) | Q(prospect__owner_id=owner_id))
     elif owner_mode == 'unassigned':
         seq_log_qs = seq_log_qs.filter(sequence__owner__isnull=True)
+    if sender:
+        sender_prospect_subq = msg_qs.filter(prospect_id__isnull=False).values('prospect_id').distinct()
+        seq_log_qs = seq_log_qs.filter(prospect_id__in=Subquery(sender_prospect_subq))
     if start_dt:
         seq_log_qs = seq_log_qs.filter(created_at__gte=start_dt)
     if end_dt:
@@ -593,6 +599,9 @@ def build_outreach_report(filters, role='admin'):
         task_qs = task_qs.filter(assignee_id=owner_id)
     elif owner_mode == 'unassigned':
         task_qs = task_qs.filter(assignee__isnull=True)
+    if sender:
+        sender_prospect_subq = msg_qs.filter(prospect_id__isnull=False).values('prospect_id').distinct()
+        task_qs = task_qs.filter(outreach_prospect_id__in=Subquery(sender_prospect_subq))
     if start_dt:
         task_qs = task_qs.filter(created_at__gte=start_dt)
     if end_dt:
