@@ -1227,6 +1227,23 @@ class ApiClient {
     return this.request('/crm/outreach/settings/check-dns/', { method: 'POST', body: payload });
   }
 
+  async getOutreachRoles() {
+    return this.request('/crm/outreach/roles/', { method: 'GET' });
+  }
+
+  async updateOutreachUserRole(userId, role) {
+    return this.request(`/crm/outreach/roles/${encodeURIComponent(userId)}/`, { method: 'PATCH', body: { role } });
+  }
+
+  async getOutreachAuditLogs(params = {}) {
+    const qs = new URLSearchParams();
+    Object.entries(params).forEach(([k, v]) => {
+      if (v !== undefined && v !== null && v !== '') qs.set(k, String(v));
+    });
+    const suffix = qs.toString() ? `?${qs.toString()}` : '';
+    return this.request(`/crm/outreach/audit/${suffix}`, { method: 'GET' });
+  }
+
   async getOutreachInbox(params = {}) {
     const qs = new URLSearchParams();
     Object.entries(params).forEach(([k, v]) => {

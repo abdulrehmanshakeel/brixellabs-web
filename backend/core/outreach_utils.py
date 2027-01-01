@@ -145,6 +145,37 @@ def find_duplicate_prospects(email='', domain='', company_name='', exclude_id=No
     }
 
 
+AUDIT_REDACTED_TOKENS = (
+    'password', 'passwd', 'secret', 'api_key', 'apikey', 'token',
+    'authorization', 'auth_header', 'cookie', 'private_key', 'bearer',
+    'client_secret', 'webhook_secret', 'app_password',
+)
+AUDIT_DISALLOWED_CONTENT_KEYS = (
+    'body', 'body_text', 'body_html', 'html', 'raw_email', 'message_body', 'email_content',
+)
+
+
+def sanitize_audit_metadata(metadata):
+    """Recursively redact secret keys and strip full email content before persisting audit metadata."""
+    if not isinstance(metadata, dict):
+        return {}
+    cleaned = {}
+    for k, v in metadata.items():
+        key_str = str(k)
+        kl = key_str.lower()
+        if any(tok in kl for tok in AUDIT_REDACTED_TOKENS):
+            cleaned[key_str] = '[REDACTED]'
+        elif kl in AUDIT_DISALLOWED_CONTENT_KEYS:
+            cleaned[key_str] = '[OMITTED_CONTENT]'
+        elif isinstance(v, dict):
+            cleaned[key_str] = sanitize_audit_metadata(v)
+        elif isinstance(v, str) and len(v) > 300:
+            cleaned[key_str] = v[:300] + '...[truncated]'
+        else:
+            cleaned[key_str] = v
+    return cleaned
+
+
 def record_outreach_audit(
     action,
     summary,
@@ -156,14 +187,15 @@ def record_outreach_audit(
     client=None,
     metadata=None,
 ):
-    """Create an append-only OutreachAuditEvent with safe metadata only."""
+    """Create an append-only OutreachAuditEvent with secret-redacted safe metadata only."""
     from .models import OutreachAuditEvent
 
-    safe_meta = metadata if isinstance(metadata, dict) else {}
+    safe_meta = sanitize_audit_metadata(metadata)
+    safe_summary = str(summary or '')[:1000]
     return OutreachAuditEvent.objects.create(
         id=f"oaud-{uuid.uuid4().hex[:10]}",
         action=str(action or 'event')[:64],
-        summary=str(summary or ''),
+        summary=safe_summary,
         actor=str(actor or 'System')[:128],
         prospect=prospect,
         campaign=campaign,

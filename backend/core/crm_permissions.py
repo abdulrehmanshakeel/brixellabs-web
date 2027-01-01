@@ -170,6 +170,90 @@ OUTREACH_ROLE_ACCESS = {
     },
 }
 
+# Granular capability matrix mapped strictly onto existing Django auth.Group roles.
+# Zero competing user/role system — every backend endpoint enforces server-side checks.
+OUTREACH_CAPABILITY_MATRIX = {
+    'admin': {
+        'prospects_view': True,
+        'prospects_edit': True,
+        'prospects_import': True,
+        'prospects_export': True,
+        'campaigns_create_edit': True,
+        'campaigns_approve_launch': True,
+        'sequences_create_edit': True,
+        'individual_send': True,
+        'mailbox_settings_manage': True,
+        'reports_view': True,
+        'reports_export': True,
+        'suppressions_view': True,
+        'suppressions_manage': True,
+        'integrations_manage': True,
+        'roles_manage': True,
+        'audit_view': True,
+    },
+    'sales': {
+        'prospects_view': True,
+        'prospects_edit': True,
+        'prospects_import': True,
+        'prospects_export': True,   # Dynamically constrained by retention_export.export_allowed_roles
+        'campaigns_create_edit': True,
+        'campaigns_approve_launch': False,
+        'sequences_create_edit': True,
+        'individual_send': True,
+        'mailbox_settings_manage': False,
+        'reports_view': True,
+        'reports_export': True,     # Dynamically constrained by retention_export.export_allowed_roles
+        'suppressions_view': False,
+        'suppressions_manage': False,
+        'integrations_manage': False,
+        'roles_manage': False,
+        'audit_view': False,
+    },
+    'delivery': {
+        'prospects_view': False,
+        'prospects_edit': False,
+        'prospects_import': False,
+        'prospects_export': False,
+        'campaigns_create_edit': False,
+        'campaigns_approve_launch': False,
+        'sequences_create_edit': False,
+        'individual_send': False,
+        'mailbox_settings_manage': False,
+        'reports_view': False,
+        'reports_export': False,
+        'suppressions_view': False,
+        'suppressions_manage': False,
+        'integrations_manage': False,
+        'roles_manage': False,
+        'audit_view': False,
+    },
+    'viewer': {
+        'prospects_view': True,
+        'prospects_edit': False,
+        'prospects_import': False,
+        'prospects_export': False,
+        'campaigns_create_edit': False,
+        'campaigns_approve_launch': False,
+        'sequences_create_edit': False,
+        'individual_send': False,
+        'mailbox_settings_manage': False,
+        'reports_view': True,
+        'reports_export': False,
+        'suppressions_view': False,
+        'suppressions_manage': False,
+        'integrations_manage': False,
+        'roles_manage': False,
+        'audit_view': False,
+    },
+}
+
+CRM_ROLE_TO_GROUP = {
+    'admin': CRM_GROUP_ADMIN,
+    'sales': CRM_GROUP_SALES,
+    'delivery': CRM_GROUP_DELIVERY,
+    'viewer': CRM_GROUP_VIEWER,
+}
+
 # Canonical permission matrix enforced exclusively on the server
 ROLE_ACCESS_MATRIX = {
     'admin': {
@@ -234,6 +318,7 @@ def get_user_crm_profile(user):
 
     matrix = ROLE_ACCESS_MATRIX[role]
     outreach_matrix = OUTREACH_ROLE_ACCESS[role]
+    caps = get_outreach_capabilities(user, role=role)
     return {
         'user': {
             'id': user.id,
@@ -247,9 +332,35 @@ def get_user_crm_profile(user):
         'allowed_sections': list(matrix['sections']),
         'allowed_outreach_sections': list(outreach_matrix['sections']),
         'outreach_can_write': outreach_matrix['can_write'],
+        'outreach_capabilities': caps,
         'can_write': matrix['can_write'],
         'can_manage_settings': matrix['can_manage_settings'],
     }
+
+
+def get_outreach_capabilities(user, role=None):
+    """Return granular Outreach capabilities for user, honoring dynamic export policy."""
+    if role is None:
+        role = resolve_crm_role(user)
+    if role is None:
+        return {k: False for k in OUTREACH_CAPABILITY_MATRIX['delivery']}
+    caps = dict(OUTREACH_CAPABILITY_MATRIX[role])
+    # Only 'sales' export permission is dynamically toggled by outreach_settings; avoid extra DB query for other roles.
+    if role == 'sales':
+        try:
+            from .outreach_settings_service import get_allowed_export_roles
+            if 'sales' not in get_allowed_export_roles():
+                caps['prospects_export'] = False
+                caps['reports_export'] = False
+        except Exception:
+            caps['prospects_export'] = False
+            caps['reports_export'] = False
+    return caps
+
+
+def user_has_outreach_capability(user, capability):
+    """Server-side granular capability check (UI hiding is never authorization)."""
+    return bool(get_outreach_capabilities(user).get(capability, False))
 
 
 def user_can_access_outreach_section(user, section, write=False):

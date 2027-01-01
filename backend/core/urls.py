@@ -186,6 +186,11 @@ from .outreach_settings_views import (
     OutreachSettingsDNSCheckView,
     OutreachSettingsView,
 )
+from .outreach_roles_views import (
+    OutreachAuditListView,
+    OutreachRolesView,
+    OutreachUserRoleUpdateView,
+)
 from .outreach_templates_views import (
     OutreachABTestAssignView,
     OutreachABTestListView,
@@ -400,6 +405,9 @@ urlpatterns = [
     path('crm/outreach/settings/', OutreachSettingsView.as_view(), name='outreach-settings'),
     path('crm/outreach/settings/check-dns/', OutreachSettingsDNSCheckView.as_view(), name='outreach-settings-check-dns'),
     path('crm/outreach/settings/audit/', OutreachSettingsAuditView.as_view(), name='outreach-settings-audit'),
+    path('crm/outreach/roles/', OutreachRolesView.as_view(), name='outreach-roles'),
+    path('crm/outreach/roles/<int:user_id>/', OutreachUserRoleUpdateView.as_view(), name='outreach-roles-update'),
+    path('crm/outreach/audit/', OutreachAuditListView.as_view(), name='outreach-audit-list'),
     path('webhooks/calcom/', CalcomWebhookView.as_view(), name='webhook-calcom'),
     path('crm/outreach/sections/<slug:section>/', OutreachSectionView.as_view(), name='outreach-section'),
 

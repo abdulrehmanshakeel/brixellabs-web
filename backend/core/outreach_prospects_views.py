@@ -22,7 +22,7 @@ from rest_framework import status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .crm_permissions import HasOutreachSectionAccess, resolve_crm_role
+from .crm_permissions import HasOutreachSectionAccess, resolve_crm_role, user_has_outreach_capability
 from .crm_views import _get_client_ip, record_lead_activity
 from .models import (
     AuditLog,
@@ -1065,9 +1065,21 @@ class OutreachProspectCSVImportView(APIView):
             created += 1
 
         if not dry_run and created > 0:
+            imp_summary = f"Imported {created} prospect(s) ({skipped_duplicate} dup, {skipped_invalid} invalid, {flagged_suppressed} suppressed) by {request.user.username}."
+            record_outreach_audit(
+                action='prospects_imported',
+                summary=imp_summary,
+                actor=request.user.username,
+                metadata={
+                    'created': created,
+                    'skipped_duplicate': skipped_duplicate,
+                    'skipped_invalid': skipped_invalid,
+                    'flagged_suppressed': flagged_suppressed,
+                },
+            )
             AuditLog.objects.create(
                 action='Outreach Prospects CSV Imported',
-                details=f"Imported {created} prospect(s) ({skipped_duplicate} dup, {skipped_invalid} invalid, {flagged_suppressed} suppressed) by {request.user.username}.",
+                details=imp_summary,
                 user=request.user.username,
                 ip_address=_get_client_ip(request),
             )
@@ -1094,6 +1106,11 @@ class OutreachProspectCSVExportView(APIView):
     permission_classes = [HasOutreachSectionAccess]
 
     def get(self, request):
+        if not user_has_outreach_capability(request.user, 'prospects_export'):
+            return Response(
+                {'detail': 'Your role is not authorized to export Outreach prospects.'},
+                status=status.HTTP_403_FORBIDDEN,
+            )
         suppressed_emails = set(
             OutreachSuppression.objects.filter(is_active=True).values_list('email_normalized', flat=True)
         )
@@ -1129,9 +1146,16 @@ class OutreachProspectCSVExportView(APIView):
                 _csv_safe(p.linked_client_id or ''),
             ])
 
+        exp_summary = f"Exported {len(rows)} outreach prospect(s) to CSV by {request.user.username}."
+        record_outreach_audit(
+            action='prospects_exported',
+            summary=exp_summary,
+            actor=request.user.username,
+            metadata={'row_count': len(rows)},
+        )
         AuditLog.objects.create(
             action='Outreach Prospects Exported',
-            details=f"Exported {len(rows)} outreach prospect(s) to CSV by {request.user.username}.",
+            details=exp_summary,
             user=request.user.username,
             ip_address=_get_client_ip(request),
         )
@@ -1192,9 +1216,16 @@ class OutreachSuppressionListView(APIView):
             },
         )
         OutreachProspect.objects.filter(email_normalized=email_norm).exclude(stage='Converted').update(stage='Unsubscribed')
+        sup_summary = f"Email '{email_norm}' added to suppression list ({reason}) by {request.user.username}."
+        record_outreach_audit(
+            action='suppression_added',
+            summary=sup_summary,
+            actor=request.user.username,
+            metadata={'reason': reason, 'created': was_created},
+        )
         AuditLog.objects.create(
             action='Outreach Email Suppressed',
-            details=f"Email '{email_norm}' added to suppression list ({reason}) by {request.user.username}.",
+            details=sup_summary,
             user=request.user.username,
             ip_address=_get_client_ip(request),
         )

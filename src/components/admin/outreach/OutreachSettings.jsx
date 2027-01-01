@@ -9,6 +9,7 @@ import {
   Unplug,
   XCircle,
 } from 'lucide-react';
+import OutreachAccessPanel from './OutreachAccessPanel';
 import OutreachPolicySections from './OutreachPolicySections';
 import { apiClient } from '../../../api/client';
 import { CRMLayout } from '../crm/CRMLayout';
@@ -302,6 +303,9 @@ export default function OutreachSettings({ onNavigateTab, crmProfile, showToast 
 
         {/* Global Policy, Rate Caps, DNS Checklist, Webhook Health & Retention */}
         <OutreachPolicySections showToast={showToast} />
+
+        {/* Roles, Permission Matrix & Append-Only Audit Trail */}
+        <OutreachAccessPanel showToast={showToast} />
 
         {/* Global Suppression List */}
         <section className="rounded-2xl border border-white/10 bg-[#0A1E2B] p-5 space-y-3 text-xs">
