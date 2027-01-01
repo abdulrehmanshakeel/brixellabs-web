@@ -3,13 +3,40 @@ from rest_framework import permissions
 class IsAdminOrReadOnly(permissions.BasePermission):
     """
     Allow GET / read-only access for all public users,
-    STRICTLY require authenticated Staff/Superuser credentials for any state mutation (POST, PUT, PATCH, DELETE).
-    Never trust browser claims or non-staff users.
+    STRICTLY require CRM Admin credentials for any state mutation (POST, PUT, PATCH, DELETE).
+    Never trust browser claims, non-staff users, or lower CRM roles (Sales/Delivery/Viewer).
     """
     def has_permission(self, request, view):
         if request.method in permissions.SAFE_METHODS:
             return True
-        return bool(request.user and request.user.is_authenticated and request.user.is_staff)
+        from .crm_permissions import resolve_crm_role
+        return resolve_crm_role(request.user) == 'admin'
+
+
+class IsCRMAdminUser(permissions.BasePermission):
+    """Requires an authenticated, active CRM Admin / superuser (or legacy ungrouped staff)."""
+    def has_permission(self, request, view):
+        from .crm_permissions import resolve_crm_role
+        return resolve_crm_role(request.user) == 'admin'
+
+
+class NewsletterPermission(permissions.BasePermission):
+    """
+    Public visitors may subscribe (POST).
+    Reading subscriber PII requires CRM Admin or Sales.
+    Updating/deleting subscribers requires CRM Admin only.
+    """
+    def has_permission(self, request, view):
+        action = getattr(view, 'action', None)
+        if request.method == 'POST' and action in ('create', None):
+            return True
+        from .crm_permissions import resolve_crm_role
+        role = resolve_crm_role(request.user)
+        if role is None:
+            return False
+        if request.method in permissions.SAFE_METHODS:
+            return role in ('admin', 'sales')
+        return role == 'admin'
 
 
 class InquiryPermission(permissions.BasePermission):

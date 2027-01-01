@@ -41,7 +41,13 @@ from .serializers import (
     CrashReportSerializer,
     AppVersionSerializer
 )
-from .permissions import IsAdminOrReadOnly, InquiryPermission, IsStrictStaffUser
+from .permissions import (
+    IsAdminOrReadOnly,
+    IsCRMAdminUser,
+    InquiryPermission,
+    IsStrictStaffUser,
+    NewsletterPermission,
+)
 from .crm_permissions import resolve_crm_role
 from .emails import (
     get_email_integration_status,
@@ -853,9 +859,25 @@ class TeamMemberViewSet(viewsets.ModelViewSet):
         invalidate_cache(CACHE_KEY_TEAM, CACHE_KEY_ADMIN_STATS)
 
 
+INTERNAL_SETTING_KEYS = {
+    'crm_config',
+    'crm_notification_prefs',
+    'outreach_settings',
+    'outreach_email_accounts',
+    'outreach_ai_config',
+}
+
+
+def _is_internal_setting_key(key):
+    k = str(key or '').strip().lower()
+    return k in INTERNAL_SETTING_KEYS or k.startswith(('crm_', 'outreach_'))
+
+
 class SiteSettingViewSet(viewsets.ModelViewSet):
     """
-    API endpoint for company metadata and configurations with automated cache layer.
+    API endpoint for public company metadata and configurations with automated cache layer.
+    Internal CRM/Outreach configuration keys are NEVER exposed to non-admin callers.
+    Mutations require CRM Admin role.
     """
     queryset = SiteSetting.objects.all()
     serializer_class = SiteSettingSerializer
@@ -866,9 +888,17 @@ class SiteSettingViewSet(viewsets.ModelViewSet):
             qs = self.filter_queryset(self.get_queryset())
             return self.get_serializer(qs, many=True).data
         data, was_cached = get_or_set_cached_data(CACHE_KEY_SETTINGS, CACHE_TTL_PUBLIC, fetch)
+        if resolve_crm_role(request.user) != 'admin':
+            data = [row for row in data if not _is_internal_setting_key(row.get('key'))]
         res = Response(data)
         res['X-Cache'] = 'HIT' if was_cached else 'MISS'
         return res
+
+    def retrieve(self, request, *args, **kwargs):
+        instance = self.get_object()
+        if _is_internal_setting_key(instance.key) and resolve_crm_role(request.user) != 'admin':
+            return Response({'detail': 'You do not have permission to access this internal setting.'}, status=status.HTTP_403_FORBIDDEN)
+        return super().retrieve(request, *args, **kwargs)
 
     def perform_create(self, serializer):
         serializer.save()
@@ -886,26 +916,45 @@ class SiteSettingViewSet(viewsets.ModelViewSet):
 class AuditLogViewSet(viewsets.ReadOnlyModelViewSet):
     """
     API endpoint for audit history logs.
-    Strictly restricted to verified staff users.
+    Strictly restricted to CRM Admin role with secret/PII redaction matching /api/crm/audit-logs/.
     """
     queryset = AuditLog.objects.all()
     serializer_class = AuditLogSerializer
-    permission_classes = [IsStrictStaffUser]
+    permission_classes = [IsCRMAdminUser]
+
+    def _redact_item(self, item):
+        from .crm_settings_audit_views import redact_sensitive_text
+        if isinstance(item, dict) and 'details' in item:
+            item = dict(item)
+            item['details'] = redact_sensitive_text(item['details'])
+        return item
+
+    def list(self, request, *args, **kwargs):
+        resp = super().list(request, *args, **kwargs)
+        if isinstance(resp.data, list):
+            resp.data = [self._redact_item(r) for r in resp.data]
+        elif isinstance(resp.data, dict) and isinstance(resp.data.get('results'), list):
+            resp.data = {**resp.data, 'results': [self._redact_item(r) for r in resp.data['results']]}
+        return resp
+
+    def retrieve(self, request, *args, **kwargs):
+        resp = super().retrieve(request, *args, **kwargs)
+        resp.data = self._redact_item(resp.data)
+        return resp
 
 
 class NewsletterSubscriberViewSet(viewsets.ModelViewSet):
     """
     API endpoint for Newsletter subscriptions.
-    Public can subscribe (POST); only staff can inspect or export subscriber lists.
+    Public can subscribe (POST); Admin/Sales can read; Admin only can edit/delete.
     """
     queryset = NewsletterSubscriber.objects.all()
     serializer_class = NewsletterSubscriberSerializer
+    permission_classes = [NewsletterPermission]
     throttle_scope = 'newsletter'
 
     def get_permissions(self):
-        if self.action == 'create':
-            return [permissions.AllowAny()]
-        return [IsStrictStaffUser()]
+        return [NewsletterPermission()]
 
     def perform_create(self, serializer):
         subscriber = serializer.save()
@@ -983,8 +1032,8 @@ class AdminDashboardStatsView(APIView):
 
 
 class CacheMetricsView(APIView):
-    """Diagnostic endpoint to inspect live cache hit/miss ratio during load testing."""
-    permission_classes = [permissions.AllowAny]
+    """Diagnostic endpoint to inspect live cache hit/miss ratio (CRM Admin only)."""
+    permission_classes = [IsCRMAdminUser]
 
     def get(self, request):
         return Response(get_cache_metrics())
@@ -1368,8 +1417,9 @@ class TwoFactorConfirmView(APIView):
 class CacheMetricsView(APIView):
     """
     Diagnostic telemetry endpoint reporting live cache hits, misses, hit ratio, and engine status.
+    Strictly CRM Admin only.
     """
-    permission_classes = [permissions.AllowAny]
+    permission_classes = [IsCRMAdminUser]
 
     def get(self, request):
         from .cache_utils import get_cache_metrics
