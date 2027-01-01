@@ -101,6 +101,14 @@ from .outreach_views import (
     OutreachOverviewView,
     OutreachSectionView,
 )
+from .outreach_prospects_views import (
+    OutreachProspectCSVImportView,
+    OutreachProspectDetailView,
+    OutreachProspectListView,
+    OutreachProspectOwnersView,
+    OutreachProspectPromoteToLeadView,
+    OutreachSuppressionListView,
+)
 from .crm_views import (
     CRMLeadDetailView,
     CRMLeadDuplicateCheckView,
@@ -202,6 +210,12 @@ urlpatterns = [
 
     # Outreach Foundation (additive, permission-enforced, zero secrets exposed)
     path('crm/outreach/overview/', OutreachOverviewView.as_view(), name='outreach-overview'),
+    path('crm/outreach/prospects/', OutreachProspectListView.as_view(), name='outreach-prospects-list'),
+    path('crm/outreach/prospects/owners/', OutreachProspectOwnersView.as_view(), name='outreach-prospects-owners'),
+    path('crm/outreach/prospects/import-csv/', OutreachProspectCSVImportView.as_view(), name='outreach-prospects-import-csv'),
+    path('crm/outreach/prospects/<str:prospect_id>/promote-to-lead/', OutreachProspectPromoteToLeadView.as_view(), name='outreach-prospects-promote'),
+    path('crm/outreach/prospects/<str:prospect_id>/', OutreachProspectDetailView.as_view(), name='outreach-prospects-detail'),
+    path('crm/outreach/suppressions/', OutreachSuppressionListView.as_view(), name='outreach-suppressions-list'),
     path('crm/outreach/sections/<slug:section>/', OutreachSectionView.as_view(), name='outreach-section'),
 
     # High-Performance Cache Diagnostics

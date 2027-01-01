@@ -26,6 +26,7 @@ import CRMAuditLogs from '../components/admin/crm/CRMAuditLogs';
 import CRMSettings from '../components/admin/crm/CRMSettings';
 import CRMSectionFoundation from '../components/admin/crm/CRMSectionFoundation';
 import OutreachOverview from '../components/admin/outreach/OutreachOverview';
+import OutreachProspects from '../components/admin/outreach/OutreachProspects';
 import OutreachSectionView from '../components/admin/outreach/OutreachSectionView';
 import { OUTREACH_TAB_PREFIX } from '../components/admin/outreach/outreachConfig';
 import {
@@ -401,7 +402,15 @@ export default function AdminPage() {
             />
           )}
 
-          {activeTab.startsWith(OUTREACH_TAB_PREFIX) && activeTab !== 'outreach:overview' && (
+          {activeTab.startsWith(OUTREACH_TAB_PREFIX) && activeTab === 'outreach:prospects' && (
+            <OutreachProspects
+              onNavigateTab={setActiveTab}
+              crmProfile={crmProfile}
+              showToast={showToast}
+            />
+          )}
+
+          {activeTab.startsWith(OUTREACH_TAB_PREFIX) && activeTab !== 'outreach:overview' && activeTab !== 'outreach:prospects' && (
             <OutreachSectionView
               sectionSlug={activeTab.slice(OUTREACH_TAB_PREFIX.length)}
               onNavigateTab={setActiveTab}

@@ -1064,6 +1064,70 @@ class ApiClient {
   async getOutreachSection(slug) {
     return this.request(`/crm/outreach/sections/${encodeURIComponent(slug)}/`, { method: 'GET' });
   }
+
+  async getOutreachProspects(params = {}) {
+    const qs = new URLSearchParams();
+    Object.entries(params).forEach(([k, v]) => {
+      if (v !== undefined && v !== null && v !== '') qs.append(k, String(v));
+    });
+    const suffix = qs.toString() ? `?${qs.toString()}` : '';
+    return this.request(`/crm/outreach/prospects/${suffix}`, { method: 'GET' });
+  }
+
+  async getOutreachProspectOwners() {
+    return this.request('/crm/outreach/prospects/owners/', { method: 'GET' });
+  }
+
+  async createOutreachProspect(payload) {
+    return this.request('/crm/outreach/prospects/', {
+      method: 'POST',
+      body: payload,
+    });
+  }
+
+  async updateOutreachProspect(id, payload) {
+    return this.request(`/crm/outreach/prospects/${encodeURIComponent(id)}/`, {
+      method: 'PATCH',
+      body: payload,
+    });
+  }
+
+  async deleteOutreachProspect(id) {
+    return this.request(`/crm/outreach/prospects/${encodeURIComponent(id)}/`, {
+      method: 'DELETE',
+    });
+  }
+
+  async promoteOutreachProspectToLead(id, service = 'Outreach Inquiry') {
+    return this.request(`/crm/outreach/prospects/${encodeURIComponent(id)}/promote-to-lead/`, {
+      method: 'POST',
+      body: { service },
+    });
+  }
+
+  async importOutreachProspectsCSV(file, { dryRun = true, source = 'CSV Import' } = {}) {
+    const formData = new FormData();
+    formData.append('file', file);
+    formData.append('dry_run', dryRun ? 'true' : 'false');
+    formData.append('source', source);
+    const token = this.getAuthToken();
+    const headers = {};
+    if (token) headers['Authorization'] = `Bearer ${token}`;
+    try {
+      const resp = await fetch(`${this.baseUrl}/crm/outreach/prospects/import-csv/`, {
+        method: 'POST',
+        headers,
+        body: formData,
+      });
+      const data = await resp.json();
+      if (!resp.ok) {
+        return { ok: false, status: resp.status, error: data.detail || data.error || 'CSV import failed.', data };
+      }
+      return { ok: true, status: resp.status, data };
+    } catch (err) {
+      return { ok: false, networkError: true, error: err.message };
+    }
+  }
 }
 
 export const apiClient = new ApiClient();

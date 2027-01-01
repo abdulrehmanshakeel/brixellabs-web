@@ -1418,7 +1418,23 @@ class UnsubscribeView(APIView):
         email = raw_email
         
         deleted, _ = NewsletterSubscriber.objects.filter(email__iexact=email).delete()
-        
+
+        # Persist suppression record so unsubscribed recipients can never receive future Outreach
+        try:
+            from .models import OutreachSuppression, OutreachProspect
+            OutreachSuppression.objects.update_or_create(
+                email_normalized=email,
+                defaults={
+                    'reason': 'unsubscribed',
+                    'source': 'One-Click Unsubscribe',
+                    'is_active': True,
+                    'created_by': 'Email Preference Center',
+                },
+            )
+            OutreachProspect.objects.filter(email_normalized=email).exclude(stage='Converted').update(stage='Unsubscribed')
+        except Exception as exc:
+            logger.warning(f"Outreach suppression persistence skipped: {type(exc).__name__}")
+
         AuditLog.objects.create(
             action="Email Unsubscribed",
             details=f"User '{email}' opted out of email updates.",
