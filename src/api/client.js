@@ -1454,6 +1454,38 @@ class ApiClient {
       method: 'POST',
     });
   }
+
+  async getOutreachTemplates() {
+    return this.request('/crm/outreach/templates/', { method: 'GET' });
+  }
+
+  async createOutreachTemplate(payload) {
+    return this.request('/crm/outreach/templates/', { method: 'POST', body: payload });
+  }
+
+  async previewOutreachTemplate(id, payload) {
+    return this.request(`/crm/outreach/templates/${encodeURIComponent(id)}/preview/`, { method: 'POST', body: payload });
+  }
+
+  async reviewOutreachTemplate(id) {
+    return this.request(`/crm/outreach/templates/${encodeURIComponent(id)}/review/`, { method: 'POST' });
+  }
+
+  async getOutreachSnippets() {
+    return this.request('/crm/outreach/snippets/', { method: 'GET' });
+  }
+
+  async createOutreachSnippet(payload) {
+    return this.request('/crm/outreach/snippets/', { method: 'POST', body: payload });
+  }
+
+  async getOutreachABTests() {
+    return this.request('/crm/outreach/ab-tests/', { method: 'GET' });
+  }
+
+  async createOutreachABTest(payload) {
+    return this.request('/crm/outreach/ab-tests/', { method: 'POST', body: payload });
+  }
 }
 
 export const apiClient = new ApiClient();

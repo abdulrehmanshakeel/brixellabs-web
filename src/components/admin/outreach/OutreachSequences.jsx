@@ -399,7 +399,8 @@ export default function OutreachSequences({ onNavigateTab, crmProfile, showToast
       ]}
       roleLabel={crmProfile?.role_label}
       actions={
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
+          <button type="button" onClick={() => onNavigateTab?.('outreach:templates')} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-white/15 bg-white/5 text-white hover:border-[#2DD8C9] text-xs font-semibold cursor-pointer">Templates &amp; A/B</button>
           <button type="button" onClick={() => setShowBuilder(true)} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#2DD8C9] text-[#0A1E2B] text-xs font-semibold cursor-pointer"><Plus className="w-3.5 h-3.5" /> New Sequence</button>
           <button type="button" onClick={load} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-white/15 bg-white/5 text-white hover:border-[#2DD8C9] text-xs font-semibold cursor-pointer"><RefreshCw className="w-3.5 h-3.5" /> Refresh</button>
         </div>

@@ -2548,4 +2548,161 @@ class OutreachSequenceExecutionLog(models.Model):
         return f"[{self.outcome}] {self.sequence_id} step {self.step_order} ({self.enrollment_id})"
 
 
+class OutreachSnippet(models.Model):
+    """Reusable safe copy snippet for Outreach templates (e.g. proof line, CTA, signature)."""
+    id = models.CharField(max_length=64, primary_key=True, editable=False)
+    key = models.SlugField(max_length=64, unique=True, db_index=True)
+    label = models.CharField(max_length=128)
+    category = models.CharField(max_length=64, default='General', db_index=True)
+    body = models.TextField()
+    owner = models.ForeignKey('auth.User', on_delete=models.SET_NULL, null=True, blank=True, related_name='owned_outreach_snippets')
+    is_active = models.BooleanField(default=True, db_index=True)
+    created_by = models.CharField(max_length=128, default='System')
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['category', 'label']
+        verbose_name = 'Outreach Snippet'
+        verbose_name_plural = 'Outreach Snippets'
+
+    def save(self, *args, **kwargs):
+        if not self.id:
+            self.id = f"osnp-{uuid.uuid4().hex[:10]}"
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return f"{self.key} ({self.label})"
+
+
+class OutreachTemplate(models.Model):
+    """Versioned Outreach template with AI human-review guard and safe variable rules."""
+    id = models.CharField(max_length=64, primary_key=True, editable=False)
+    name = models.CharField(max_length=160, db_index=True)
+    subject = models.CharField(max_length=255)
+    body = models.TextField()
+    purpose = models.CharField(max_length=128, blank=True, default='First Outreach', db_index=True)
+    language = models.CharField(max_length=16, default='en', db_index=True)
+    category = models.CharField(max_length=64, default='Cold Outreach', db_index=True)
+    version = models.PositiveIntegerField(default=1)
+    is_ai_generated = models.BooleanField(default=False, db_index=True)
+    human_reviewed = models.BooleanField(default=True, db_index=True)
+    reviewed_by = models.CharField(max_length=128, blank=True, default='')
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+    owner = models.ForeignKey('auth.User', on_delete=models.SET_NULL, null=True, blank=True, related_name='owned_outreach_templates')
+    is_active = models.BooleanField(default=True, db_index=True)
+    created_by = models.CharField(max_length=128, default='System')
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-updated_at']
+        verbose_name = 'Outreach Template'
+        verbose_name_plural = 'Outreach Templates'
+
+    def save(self, *args, **kwargs):
+        if not self.id:
+            self.id = f"otpl-{uuid.uuid4().hex[:10]}"
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return f"{self.name} v{self.version}"
+
+
+class OutreachTemplateVersion(models.Model):
+    """Immutable snapshot of every OutreachTemplate version."""
+    id = models.CharField(max_length=64, primary_key=True, editable=False)
+    template = models.ForeignKey(OutreachTemplate, on_delete=models.CASCADE, related_name='versions')
+    version = models.PositiveIntegerField()
+    subject = models.CharField(max_length=255)
+    body = models.TextField()
+    purpose = models.CharField(max_length=128, blank=True, default='')
+    language = models.CharField(max_length=16, default='en')
+    category = models.CharField(max_length=64, default='Cold Outreach')
+    is_ai_generated = models.BooleanField(default=False)
+    human_reviewed = models.BooleanField(default=True)
+    change_note = models.CharField(max_length=255, blank=True, default='')
+    changed_by = models.CharField(max_length=128, default='System')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-version']
+        constraints = [
+            models.UniqueConstraint(fields=['template', 'version'], name='unique_outreach_template_version'),
+        ]
+
+    def save(self, *args, **kwargs):
+        if not self.id:
+            self.id = f"otpv-{uuid.uuid4().hex[:10]}"
+        super().save(*args, **kwargs)
+
+
+class OutreachABTest(models.Model):
+    """Controlled A/B subject/body experiment with strict non-overlapping prospect assignments."""
+    STATUS_CHOICES = [
+        ('Draft', 'Draft'),
+        ('Active', 'Active'),
+        ('Paused', 'Paused'),
+        ('Completed', 'Completed'),
+        ('Archived', 'Archived'),
+    ]
+    METRIC_CHOICES = [
+        ('reply_rate', 'Reply Rate'),
+        ('positive_reply_rate', 'Positive Reply Rate'),
+        ('meeting_rate', 'Meeting Rate'),
+        ('delivery_rate', 'Provider-Confirmed Delivery Rate'),
+    ]
+
+    id = models.CharField(max_length=64, primary_key=True, editable=False)
+    name = models.CharField(max_length=160, db_index=True)
+    template = models.ForeignKey(OutreachTemplate, on_delete=models.SET_NULL, null=True, blank=True, related_name='ab_tests')
+    campaign = models.ForeignKey(OutreachCampaign, on_delete=models.SET_NULL, null=True, blank=True, related_name='ab_tests')
+    status = models.CharField(max_length=24, choices=STATUS_CHOICES, default='Draft', db_index=True)
+    variant_a_subject = models.CharField(max_length=255)
+    variant_a_body = models.TextField()
+    variant_b_subject = models.CharField(max_length=255)
+    variant_b_body = models.TextField()
+    split_percent_a = models.PositiveSmallIntegerField(default=50)
+    sample_size = models.PositiveIntegerField(default=100)
+    duration_days = models.PositiveIntegerField(default=14)
+    metric = models.CharField(max_length=32, choices=METRIC_CHOICES, default='reply_rate')
+    started_at = models.DateTimeField(null=True, blank=True)
+    ends_at = models.DateTimeField(null=True, blank=True)
+    owner = models.ForeignKey('auth.User', on_delete=models.SET_NULL, null=True, blank=True, related_name='owned_outreach_ab_tests')
+    created_by = models.CharField(max_length=128, default='System')
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-created_at']
+        constraints = [
+            CheckConstraint(condition=Q(split_percent_a__gte=1) & Q(split_percent_a__lte=99), name='outreach_ab_split_1_99'),
+            CheckConstraint(condition=Q(sample_size__gte=2), name='outreach_ab_sample_gte_2'),
+        ]
+
+    def save(self, *args, **kwargs):
+        if not self.id:
+            self.id = f"oabt-{uuid.uuid4().hex[:10]}"
+        super().save(*args, **kwargs)
+
+
+class OutreachABAssignment(models.Model):
+    """Guarantees every prospect receives exactly one deterministic variant per A/B test."""
+    id = models.CharField(max_length=64, primary_key=True, editable=False)
+    ab_test = models.ForeignKey(OutreachABTest, on_delete=models.CASCADE, related_name='assignments')
+    prospect = models.ForeignKey(OutreachProspect, on_delete=models.PROTECT, related_name='ab_assignments')
+    variant = models.CharField(max_length=1, choices=[('A', 'A'), ('B', 'B')], db_index=True)
+    assigned_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=['ab_test', 'prospect'], name='unique_outreach_ab_prospect'),
+        ]
+
+    def save(self, *args, **kwargs):
+        if not self.id:
+            self.id = f"oaba-{uuid.uuid4().hex[:10]}"
+        super().save(*args, **kwargs)
+
+
 

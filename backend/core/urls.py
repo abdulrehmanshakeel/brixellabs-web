@@ -162,6 +162,15 @@ from .outreach_sequences_views import (
     OutreachSequenceEnrollView,
     OutreachSequenceListView,
 )
+from .outreach_templates_views import (
+    OutreachABTestAssignView,
+    OutreachABTestListView,
+    OutreachSnippetListView,
+    OutreachTemplateDetailView,
+    OutreachTemplateListView,
+    OutreachTemplatePreviewView,
+    OutreachTemplateReviewView,
+)
 from .outreach_stages_views import (
     OutreachProspectFirstOutreachView,
     OutreachProspectQualifyAndLinkLeadView,
@@ -329,6 +338,13 @@ urlpatterns = [
     path('crm/outreach/enrollments/<str:enrollment_id>/pause/', OutreachEnrollmentControlView.as_view(control_action='pause'), name='outreach-enrollment-pause'),
     path('crm/outreach/enrollments/<str:enrollment_id>/resume/', OutreachEnrollmentControlView.as_view(control_action='resume'), name='outreach-enrollment-resume'),
     path('crm/outreach/enrollments/<str:enrollment_id>/stop/', OutreachEnrollmentControlView.as_view(control_action='stop'), name='outreach-enrollment-stop'),
+    path('crm/outreach/templates/', OutreachTemplateListView.as_view(), name='outreach-templates-list'),
+    path('crm/outreach/templates/<str:template_id>/preview/', OutreachTemplatePreviewView.as_view(), name='outreach-templates-preview'),
+    path('crm/outreach/templates/<str:template_id>/review/', OutreachTemplateReviewView.as_view(), name='outreach-templates-review'),
+    path('crm/outreach/templates/<str:template_id>/', OutreachTemplateDetailView.as_view(), name='outreach-templates-detail'),
+    path('crm/outreach/snippets/', OutreachSnippetListView.as_view(), name='outreach-snippets-list'),
+    path('crm/outreach/ab-tests/', OutreachABTestListView.as_view(), name='outreach-ab-tests-list'),
+    path('crm/outreach/ab-tests/<str:test_id>/assign/', OutreachABTestAssignView.as_view(), name='outreach-ab-tests-assign'),
     path('crm/outreach/sections/<slug:section>/', OutreachSectionView.as_view(), name='outreach-section'),
 
     # High-Performance Cache Diagnostics
