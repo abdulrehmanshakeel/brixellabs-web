@@ -1486,6 +1486,18 @@ class ApiClient {
   async createOutreachABTest(payload) {
     return this.request('/crm/outreach/ab-tests/', { method: 'POST', body: payload });
   }
+
+  async getOutreachAIConfig() {
+    return this.request('/crm/outreach/ai/', { method: 'GET' });
+  }
+
+  async saveOutreachAIConfig(payload) {
+    return this.request('/crm/outreach/ai/', { method: 'PUT', body: payload });
+  }
+
+  async runOutreachAITask(payload) {
+    return this.request('/crm/outreach/ai/run/', { method: 'POST', body: payload });
+  }
 }
 
 export const apiClient = new ApiClient();
