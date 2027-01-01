@@ -1185,6 +1185,35 @@ class ApiClient {
       return { ok: false, networkError: true, error: err.message };
     }
   }
+
+  async getOutreachEmailAccounts() {
+    return this.request('/crm/outreach/email-accounts/', { method: 'GET' });
+  }
+
+  async saveOutreachEmailAccounts(payload) {
+    return this.request('/crm/outreach/email-accounts/', { method: 'PUT', body: payload });
+  }
+
+  async testOutreachEmailConnection() {
+    return this.request('/crm/outreach/email-accounts/test-connection/', { method: 'POST' });
+  }
+
+  async disconnectOutreachEmailAccount() {
+    return this.request('/crm/outreach/email-accounts/disconnect/', { method: 'POST' });
+  }
+
+  async refreshOutreachOAuthToken() {
+    return this.request('/crm/outreach/email-accounts/refresh-token/', { method: 'POST' });
+  }
+
+  async getOutreachSuppressions(q = '') {
+    const suffix = q ? `?q=${encodeURIComponent(q)}` : '';
+    return this.request(`/crm/outreach/suppressions/${suffix}`, { method: 'GET' });
+  }
+
+  async addOutreachSuppression(payload) {
+    return this.request('/crm/outreach/suppressions/', { method: 'POST', body: payload });
+  }
 }
 
 export const apiClient = new ApiClient();

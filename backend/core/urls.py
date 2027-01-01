@@ -112,6 +112,12 @@ from .outreach_prospects_views import (
     OutreachProspectRestoreView,
     OutreachSuppressionListView,
 )
+from .outreach_email_accounts_views import (
+    OutreachEmailAccountDisconnectView,
+    OutreachEmailAccountRefreshTokenView,
+    OutreachEmailAccountTestView,
+    OutreachEmailAccountsView,
+)
 from .crm_views import (
     CRMLeadDetailView,
     CRMLeadDuplicateCheckView,
@@ -222,6 +228,10 @@ urlpatterns = [
     path('crm/outreach/prospects/<str:prospect_id>/promote-to-lead/', OutreachProspectPromoteToLeadView.as_view(), name='outreach-prospects-promote'),
     path('crm/outreach/prospects/<str:prospect_id>/', OutreachProspectDetailView.as_view(), name='outreach-prospects-detail'),
     path('crm/outreach/suppressions/', OutreachSuppressionListView.as_view(), name='outreach-suppressions-list'),
+    path('crm/outreach/email-accounts/', OutreachEmailAccountsView.as_view(), name='outreach-email-accounts'),
+    path('crm/outreach/email-accounts/test-connection/', OutreachEmailAccountTestView.as_view(), name='outreach-email-accounts-test'),
+    path('crm/outreach/email-accounts/disconnect/', OutreachEmailAccountDisconnectView.as_view(), name='outreach-email-accounts-disconnect'),
+    path('crm/outreach/email-accounts/refresh-token/', OutreachEmailAccountRefreshTokenView.as_view(), name='outreach-email-accounts-refresh'),
     path('crm/outreach/sections/<slug:section>/', OutreachSectionView.as_view(), name='outreach-section'),
 
     # High-Performance Cache Diagnostics
