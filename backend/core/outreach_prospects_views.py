@@ -398,7 +398,7 @@ class OutreachProspectListView(APIView):
         except DjangoValidationError as exc:
             return Response({'detail': exc.messages[0]}, status=status.HTTP_400_BAD_REQUEST)
 
-        stage = sanitize_text(data.get('stage') or 'New', 32)
+        stage = sanitize_text(data.get('stage') or 'New Prospect', 32)
         if stage not in VALID_STAGES:
             return Response({'detail': f"Invalid stage '{stage}'."}, status=status.HTTP_400_BAD_REQUEST)
 
@@ -1056,7 +1056,7 @@ class OutreachProspectCSVImportView(APIView):
                 notes=notes,
                 tags=tags,
                 source=row_source,
-                stage='Unsubscribed' if dup['suppressed'] else 'New',
+                stage='Unsubscribed' if dup['suppressed'] else 'New Prospect',
                 owner=request.user,
                 matched_inquiry=dup['existing_inquiries'][0] if dup['existing_inquiries'] else None,
                 linked_client=dup['existing_clients'][0] if dup['existing_clients'] else None,

@@ -115,7 +115,12 @@ def evaluate_audience_eligibility(campaign, candidate_prospects=None):
         qs = OutreachProspect.objects.all()
         filters = campaign.audience_filters if isinstance(campaign.audience_filters, dict) else {}
         if filters.get('stage') and str(filters['stage']).lower() != 'all':
-            qs = qs.filter(stage__iexact=str(filters['stage']))
+            from .outreach_stages import LEGACY_STAGE_MAP
+            target_canon = canonicalize_stage(str(filters['stage'])) or str(filters['stage']).strip()
+            stage_matches = {target_canon} | {
+                legacy for legacy, canon in LEGACY_STAGE_MAP.items() if canon == target_canon
+            }
+            qs = qs.filter(stage__in=stage_matches)
         if filters.get('priority') and str(filters['priority']).lower() != 'all':
             qs = qs.filter(priority__iexact=str(filters['priority']))
         if filters.get('country'):
