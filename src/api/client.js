@@ -1057,8 +1057,13 @@ class ApiClient {
   }
 
   // --- Outreach Foundation APIs (additive, server RBAC enforced) ---
-  async getOutreachOverview() {
-    return this.request('/crm/outreach/overview/', { method: 'GET' });
+  async getOutreachOverview(params = {}) {
+    const qs = new URLSearchParams();
+    Object.entries(params || {}).forEach(([k, v]) => {
+      if (v !== undefined && v !== null && v !== '' && v !== 'all') qs.append(k, String(v));
+    });
+    const suffix = qs.toString() ? `?${qs.toString()}` : '';
+    return this.request(`/crm/outreach/overview/${suffix}`, { method: 'GET' });
   }
 
   async getOutreachSection(slug) {

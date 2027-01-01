@@ -42,7 +42,17 @@ export default function OutreachProspects({ onNavigateTab, crmProfile, showToast
   const [state, setState] = useState({ loading: true, error: null, status: null, data: null });
   const [feedback, setFeedback] = useState(null);
   const [owners, setOwners] = useState([]);
-  const [filters, setFilters] = useState({ q: '', stage: 'all', priority: 'all', suppressed: '', sort: '-created_at', page: 1 });
+  const [filters, setFilters] = useState(() => {
+    const params = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : new URLSearchParams();
+    return {
+      q: params.get('q') || '',
+      stage: params.get('stage') || 'all',
+      priority: params.get('priority') || 'all',
+      suppressed: params.get('suppressed') || '',
+      sort: params.get('sort') || '-created_at',
+      page: 1,
+    };
+  });
   const [showAdd, setShowAdd] = useState(false);
   const [showImport, setShowImport] = useState(false);
   const [saving, setSaving] = useState(false);
