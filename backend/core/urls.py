@@ -172,6 +172,11 @@ from .outreach_channels_views import (
     OutreachChannelStatusView,
     OutreachTimelineView,
 )
+from .outreach_consultations_views import (
+    CalcomWebhookView,
+    ConsultationDetailView,
+    ConsultationListView,
+)
 from .outreach_templates_views import (
     OutreachABTestAssignView,
     OutreachABTestListView,
@@ -379,6 +384,9 @@ urlpatterns = [
     path('crm/outreach/ai/run/', OutreachAIRunView.as_view(), name='outreach-ai-run'),
     path('crm/outreach/channels/status/', OutreachChannelStatusView.as_view(), name='outreach-channels-status'),
     path('crm/outreach/timeline/', OutreachTimelineView.as_view(), name='outreach-timeline'),
+    path('crm/outreach/consultations/', ConsultationListView.as_view(), name='outreach-consultations-list'),
+    path('crm/outreach/consultations/<str:consultation_id>/', ConsultationDetailView.as_view(), name='outreach-consultations-detail'),
+    path('webhooks/calcom/', CalcomWebhookView.as_view(), name='webhook-calcom'),
     path('crm/outreach/sections/<slug:section>/', OutreachSectionView.as_view(), name='outreach-section'),
 
     # High-Performance Cache Diagnostics

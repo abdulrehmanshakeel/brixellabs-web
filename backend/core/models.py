@@ -2787,4 +2787,66 @@ class OutreachChannelActivity(models.Model):
         return f"[{self.channel}/{self.status}] {self.summary[:40]}"
 
 
+class Consultation(models.Model):
+    """
+    CRM/Outreach Consultation record linked to Prospect, Lead, and/or Client.
+    Tracks booked, rescheduled, cancelled, attended, no_show, and outcome.
+    Populated via signed Cal.com webhooks (idempotent) or authorized manual logging.
+    Never creates fake production bookings.
+    """
+    STATUS_CHOICES = [
+        ('booked', 'Booked'),
+        ('rescheduled', 'Rescheduled'),
+        ('cancelled', 'Cancelled'),
+        ('attended', 'Attended'),
+        ('no_show', 'No-Show'),
+    ]
+
+    id = models.CharField(max_length=64, primary_key=True, editable=False)
+    provider = models.CharField(max_length=32, default='cal.com', db_index=True)
+    provider_booking_id = models.CharField(max_length=180, blank=True, default='', db_index=True)
+    event_type = models.CharField(max_length=160, blank=True, default='')
+    invitee_name = models.CharField(max_length=255)
+    invitee_email = models.EmailField(db_index=True)
+    invitee_email_normalized = models.EmailField(db_index=True)
+    start_at = models.DateTimeField(db_index=True)
+    end_at = models.DateTimeField()
+    timezone = models.CharField(max_length=64, default='Asia/Karachi')
+    status = models.CharField(max_length=24, choices=STATUS_CHOICES, default='booked', db_index=True)
+    outcome = models.TextField(blank=True, default='')
+    meeting_url = models.CharField(max_length=255, blank=True, default='')
+    private_notes = models.TextField(blank=True, default='')
+    owner = models.ForeignKey('auth.User', on_delete=models.SET_NULL, null=True, blank=True, related_name='owned_consultations')
+    prospect = models.ForeignKey(OutreachProspect, on_delete=models.SET_NULL, null=True, blank=True, related_name='consultations')
+    lead = models.ForeignKey(CRMLead, on_delete=models.SET_NULL, null=True, blank=True, related_name='consultations')
+    client = models.ForeignKey(CRMClient, on_delete=models.SET_NULL, null=True, blank=True, related_name='consultations')
+    campaign = models.ForeignKey(OutreachCampaign, on_delete=models.SET_NULL, null=True, blank=True, related_name='consultations')
+    last_event_timestamp = models.DateTimeField(null=True, blank=True)
+    followup_task = models.ForeignKey(CRMTask, on_delete=models.SET_NULL, null=True, blank=True, related_name='consultation_followups')
+    confirmation_status = models.CharField(max_length=32, default='not_configured')
+    reminder_status = models.CharField(max_length=32, default='not_configured')
+    created_by = models.CharField(max_length=128, default='System')
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-start_at']
+        constraints = [
+            models.UniqueConstraint(
+                fields=['provider', 'provider_booking_id'],
+                condition=~Q(provider_booking_id=''),
+                name='unique_consultation_provider_booking',
+            ),
+        ]
+
+    def save(self, *args, **kwargs):
+        if not self.id:
+            self.id = f"cons-{uuid.uuid4().hex[:10]}"
+        self.invitee_email_normalized = str(self.invitee_email or '').strip().lower()
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return f"[{self.status}] {self.invitee_name} @ {self.start_at}"
+
+
 
