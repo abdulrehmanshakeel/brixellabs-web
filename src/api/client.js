@@ -1294,6 +1294,37 @@ class ApiClient {
       body: payload,
     });
   }
+
+  async getOutreachStagesMeta() {
+    return this.request('/crm/outreach/stages/', { method: 'GET' });
+  }
+
+  async transitionOutreachProspectStage(prospectId, payload) {
+    return this.request(`/crm/outreach/prospects/${encodeURIComponent(prospectId)}/stage/`, {
+      method: 'POST',
+      body: payload,
+    });
+  }
+
+  async getOutreachProspectStageHistory(prospectId) {
+    return this.request(`/crm/outreach/prospects/${encodeURIComponent(prospectId)}/stage-history/`, {
+      method: 'GET',
+    });
+  }
+
+  async recordOutreachFirstOutreach(prospectId, reason = '') {
+    return this.request(`/crm/outreach/prospects/${encodeURIComponent(prospectId)}/first-outreach/`, {
+      method: 'POST',
+      body: { reason },
+    });
+  }
+
+  async qualifyAndLinkProspectLead(prospectId, service = 'Outreach Inquiry') {
+    return this.request(`/crm/outreach/prospects/${encodeURIComponent(prospectId)}/qualify-lead/`, {
+      method: 'POST',
+      body: { service },
+    });
+  }
 }
 
 export const apiClient = new ApiClient();

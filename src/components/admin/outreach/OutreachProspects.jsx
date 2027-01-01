@@ -32,9 +32,10 @@ import {
 } from '../crm/CRMStates';
 
 const STAGES = [
-  'New', 'Researching', 'Contacted', 'Engaged', 'Replied',
-  'Qualified', 'Unqualified', 'Converted', 'Unsubscribed', 'Bounced',
+  'New Prospect', 'First Outreach', 'Waiting', 'Reply Received', 'Needs Attention', 'Qualified',
+  'Not Interested', 'Unsubscribed', 'Bounced', 'Invalid Address', 'Archived',
 ];
+const DELIVERY_BLOCK_STAGES = new Set(['Unsubscribed', 'Bounced', 'Invalid Address']);
 const PRIORITIES = ['Low', 'Medium', 'High', 'Urgent'];
 const QUICK_TABS = [
   { key: 'all', label: 'All' },
@@ -580,6 +581,16 @@ export default function OutreachProspects({ onNavigateTab, crmProfile, showToast
                   </div>
                 </div>
 
+                {/* Delivery Block Warning */}
+                {detail.data.delivery_blocked || DELIVERY_BLOCK_STAGES.has(detail.data.stage) ? (
+                  <div className="rounded-xl border border-rose-400/40 bg-rose-500/10 p-3 text-xs text-rose-100">
+                    <p className="font-semibold text-white">Delivery Blocked ({detail.data.stage})</p>
+                    <p className="mt-0.5 text-rose-200/90">
+                      {detail.data.delivery_blocked_reason || 'Unsafe retries are blocked for this address until corrected or overridden by CRM Admin.'}
+                    </p>
+                  </div>
+                ) : null}
+
                 {/* Editable Profile Form */}
                 <form onSubmit={handleSaveDetail} className="rounded-xl border border-white/10 bg-[#0A1E2B] p-4 space-y-3 text-xs">
                   <h3 className="font-semibold text-white">Contact & Company Profile</h3>
@@ -603,6 +614,18 @@ export default function OutreachProspects({ onNavigateTab, crmProfile, showToast
                     <div className="flex justify-end"><button type="submit" disabled={editSaving} className="px-4 py-2 rounded-lg bg-[#2DD8C9] text-[#0A1E2B] font-semibold cursor-pointer">{editSaving ? 'Saving...' : 'Save Changes'}</button></div>
                   ) : null}
                 </form>
+
+                {/* Canonical Stage Transition & History Panel */}
+                <ProspectStagePanel
+                  prospect={detail.data}
+                  canWrite={canWrite}
+                  isAdmin={crmProfile?.role === 'admin'}
+                  onUpdated={async () => {
+                    await openDetail(detail.data.id);
+                    load();
+                  }}
+                  onFeedback={setFeedback}
+                />
 
                 {/* Email Timeline */}
                 <div className="rounded-xl border border-white/10 bg-[#0A1E2B] p-4 space-y-2 text-xs">
@@ -720,5 +743,109 @@ export default function OutreachProspects({ onNavigateTab, crmProfile, showToast
         </div>
       ) : null}
     </CRMLayout>
+  );
+}
+
+function ProspectStagePanel({ prospect, canWrite, isAdmin, onUpdated, onFeedback }) {
+  const [targetStage, setTargetStage] = useState(prospect.stage || 'New Prospect');
+  const [reason, setReason] = useState('');
+  const [nextAction, setNextAction] = useState(prospect.next_action || '');
+  const [overrideCompliance, setOverrideCompliance] = useState(false);
+  const [history, setHistory] = useState([]);
+  const [saving, setSaving] = useState(false);
+
+  const loadHistory = useCallback(async () => {
+    const res = await apiClient.getOutreachProspectStageHistory(prospect.id);
+    if (res.ok) setHistory(res.data.results || []);
+  }, [prospect.id]);
+
+  useEffect(() => {
+    setTargetStage(prospect.stage || 'New Prospect');
+    setNextAction(prospect.next_action || '');
+    setReason('');
+    setOverrideCompliance(false);
+    loadHistory();
+  }, [prospect.id, prospect.stage, prospect.next_action, loadHistory]);
+
+  const handleTransition = async (e) => {
+    e.preventDefault();
+    setSaving(true);
+    const res = await apiClient.transitionOutreachProspectStage(prospect.id, {
+      stage: targetStage,
+      reason: reason.trim(),
+      next_action: nextAction.trim(),
+      expected_stage: prospect.stage,
+      override_compliance: overrideCompliance,
+    });
+    setSaving(false);
+    if (!res.ok) {
+      onFeedback?.({ type: 'error', message: res.error || 'Stage transition blocked.' });
+      return;
+    }
+    onFeedback?.({ type: 'success', message: `Stage updated to ${res.data.prospect.stage}.` });
+    await loadHistory();
+    await onUpdated?.();
+  };
+
+  const needsAttentionSelected = targetStage === 'Needs Attention';
+
+  return (
+    <div className="rounded-xl border border-white/10 bg-[#0A1E2B] p-4 space-y-3 text-xs">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="font-semibold text-white">Stage Transition & History</h3>
+        <span className="px-2 py-0.5 rounded bg-[#2DD8C9]/15 text-[#2DD8C9] text-[11px]">{prospect.stage}</span>
+      </div>
+      {canWrite ? (
+        <form onSubmit={handleTransition} className="space-y-2.5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <div>
+              <label className="text-slate-300 block mb-1">Move to Stage / Exception</label>
+              <select value={targetStage} onChange={(e) => setTargetStage(e.target.value)} className="w-full rounded bg-[#031019] border border-white/15 px-2.5 py-1.5 text-white">
+                {STAGES.map((st) => <option key={st} value={st}>{st}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="text-slate-300 block mb-1">Reason {needsAttentionSelected ? '*' : '(logged)'}</label>
+              <input type="text" required={needsAttentionSelected} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Why is the stage changing?" className="w-full rounded bg-[#031019] border border-white/15 px-2.5 py-1.5 text-white" />
+            </div>
+          </div>
+          {needsAttentionSelected ? (
+            <div>
+              <label className="text-slate-300 block mb-1">Required Next Action *</label>
+              <input type="text" required value={nextAction} onChange={(e) => setNextAction(e.target.value)} placeholder="e.g. Verify decision maker email or call Tuesday" className="w-full rounded bg-[#031019] border border-white/15 px-2.5 py-1.5 text-white" />
+            </div>
+          ) : null}
+          {isAdmin && (prospect.delivery_blocked || DELIVERY_BLOCK_STAGES.has(prospect.stage)) ? (
+            <label className="inline-flex items-center gap-2 text-amber-200 cursor-pointer">
+              <input type="checkbox" checked={overrideCompliance} onChange={(e) => setOverrideCompliance(e.target.checked)} />
+              Admin compliance override (requires documented reason)
+            </label>
+          ) : null}
+          <div className="flex justify-end">
+            <button type="submit" disabled={saving} className="px-3.5 py-1.5 rounded-lg bg-[#2DD8C9] text-[#0A1E2B] font-semibold cursor-pointer disabled:opacity-50">
+              {saving ? 'Updating...' : 'Update Stage'}
+            </button>
+          </div>
+        </form>
+      ) : null}
+      <div className="pt-1 border-t border-white/10">
+        <p className="text-[11px] font-semibold text-slate-300 mb-1.5">Stage History ({history.length})</p>
+        {history.length === 0 ? (
+          <p className="text-slate-400">No stage transitions logged yet.</p>
+        ) : (
+          <ul className="divide-y divide-white/[0.06] max-h-40 overflow-y-auto">
+            {history.map((h) => (
+              <li key={h.id} className="py-1.5 space-y-0.5">
+                <p className="text-white">
+                  {h.from_stage || '—'} → <span className="text-[#2DD8C9] font-semibold">{h.to_stage}</span>
+                  <span className="text-slate-400 ml-2">by {h.actor}</span>
+                </p>
+                <p className="text-[11px] text-slate-400">{h.reason || '—'} · {new Date(h.created_at).toLocaleString()}</p>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </div>
   );
 }

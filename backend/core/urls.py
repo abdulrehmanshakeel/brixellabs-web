@@ -132,6 +132,13 @@ from .outreach_inbox_views import (
     OutreachInboxThreadReplyView,
     OutreachInboxThreadResolveView,
 )
+from .outreach_stages_views import (
+    OutreachProspectFirstOutreachView,
+    OutreachProspectQualifyAndLinkLeadView,
+    OutreachProspectStageHistoryView,
+    OutreachProspectStageTransitionView,
+    OutreachStagesMetaView,
+)
 from .crm_views import (
     CRMLeadDetailView,
     CRMLeadDuplicateCheckView,
@@ -240,7 +247,12 @@ urlpatterns = [
     path('crm/outreach/prospects/<str:prospect_id>/archive/', OutreachProspectArchiveView.as_view(), name='outreach-prospects-archive'),
     path('crm/outreach/prospects/<str:prospect_id>/restore/', OutreachProspectRestoreView.as_view(), name='outreach-prospects-restore'),
     path('crm/outreach/prospects/<str:prospect_id>/promote-to-lead/', OutreachProspectPromoteToLeadView.as_view(), name='outreach-prospects-promote'),
+    path('crm/outreach/prospects/<str:prospect_id>/stage/', OutreachProspectStageTransitionView.as_view(), name='outreach-prospects-stage'),
+    path('crm/outreach/prospects/<str:prospect_id>/stage-history/', OutreachProspectStageHistoryView.as_view(), name='outreach-prospects-stage-history'),
+    path('crm/outreach/prospects/<str:prospect_id>/first-outreach/', OutreachProspectFirstOutreachView.as_view(), name='outreach-prospects-first-outreach'),
+    path('crm/outreach/prospects/<str:prospect_id>/qualify-lead/', OutreachProspectQualifyAndLinkLeadView.as_view(), name='outreach-prospects-qualify-lead'),
     path('crm/outreach/prospects/<str:prospect_id>/', OutreachProspectDetailView.as_view(), name='outreach-prospects-detail'),
+    path('crm/outreach/stages/', OutreachStagesMetaView.as_view(), name='outreach-stages-meta'),
     path('crm/outreach/suppressions/', OutreachSuppressionListView.as_view(), name='outreach-suppressions-list'),
     path('crm/outreach/email-accounts/', OutreachEmailAccountsView.as_view(), name='outreach-email-accounts'),
     path('crm/outreach/email-accounts/test-connection/', OutreachEmailAccountTestView.as_view(), name='outreach-email-accounts-test'),

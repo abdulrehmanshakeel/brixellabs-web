@@ -48,7 +48,7 @@ from .models import (
 
 SENT_STATUSES = ('queued', 'accepted', 'delivered', 'opened', 'replied')
 DELIVERY_ISSUE_STATUSES = ('bounced', 'complained', 'failed', 'suppressed', 'not_configured')
-TERMINAL_STAGES = ('Converted', 'Unqualified', 'Unsubscribed', 'Bounced')
+TERMINAL_STAGES = ('Converted', 'Unqualified', 'Unsubscribed', 'Bounced', 'Not Interested', 'Invalid Address', 'Archived')
 
 METRIC_DEFINITIONS = {
     'total_prospects': 'Distinct OutreachProspect records matching the active date, campaign, and owner filters.',
@@ -345,23 +345,25 @@ class OutreachOverviewView(APIView):
         for row in prospect_rows:
             pid = row['id']
             st = row['stage']
-            if st == 'New':
+            if st in ('New', 'New Prospect'):
                 new_prospects += 1
             if st in ('Qualified', 'Converted'):
                 qualified_prospects += 1
-            if st == 'Replied':
+            if st in ('Replied', 'Reply Received'):
                 replied_ids.add(pid)
 
             has_reply = pid in replied_ids
-            if pid in sent_prospect_ids and not has_reply and st not in TERMINAL_STAGES:
+            if (pid in sent_prospect_ids or st in ('First Outreach', 'Waiting')) and not has_reply and st not in TERMINAL_STAGES:
                 waiting_ids.add(pid)
 
             reasons = []
-            if st == 'Replied':
+            if st == 'Needs Attention':
+                reasons.append('Flagged Needs Attention')
+            if st in ('Replied', 'Reply Received'):
                 reasons.append('Replied — needs triage')
             if row['next_action_at'] and row['next_action_at'] < now and st not in TERMINAL_STAGES:
                 reasons.append('Overdue follow-up')
-            if pid in issue_prospect_ids:
+            if pid in issue_prospect_ids or st in ('Bounced', 'Invalid Address'):
                 reasons.append('Delivery issue')
             if reasons:
                 attention_map[pid] = {

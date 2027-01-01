@@ -160,7 +160,7 @@ class OutreachInboxTests(APITestCase):
         self.enrollment.refresh_from_db()
         self.assertEqual(self.enrollment.status, 'Paused')
         self.prospect.refresh_from_db()
-        self.assertEqual(self.prospect.stage, 'Replied')
+        self.assertEqual(self.prospect.stage, 'Reply Received')
 
         # Attachment security verified
         msg = OutreachEmailMessage.objects.get(provider_message_id='msg-001')

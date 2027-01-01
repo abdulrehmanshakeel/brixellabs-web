@@ -549,28 +549,34 @@ def ingest_inbound_message(payload, provider='manual', actor='System', event_id=
 
         paused_count = 0
         if thread.prospect:
+            from .outreach_stages import canonicalize_stage, transition_prospect_stage
+            curr_canon = canonicalize_stage(thread.prospect.stage) or thread.prospect.stage
+            target_stage = None
+            reason = ''
             if clf['classification'] == 'Unsubscribe':
-                OutreachSuppression.objects.update_or_create(
-                    email_normalized=sender_email,
-                    defaults={
-                        'reason': 'unsubscribed',
-                        'source': f'inbox:{norm_provider}',
-                        'is_active': True,
-                        'prospect': thread.prospect,
-                        'notes': f'Auto-suppressed from inbound message {msg.id}.',
-                        'created_by': actor,
-                    },
-                )
-                thread.prospect.stage = 'Unsubscribed'
-                thread.prospect.save(update_fields=['stage', 'updated_at'])
+                target_stage = 'Unsubscribed'
+                reason = f'Auto-unsubscribed from verified inbound message {msg.id}.'
             elif clf['classification'] == 'Bounce/Delivery Notice':
-                thread.prospect.stage = 'Bounced'
-                thread.prospect.save(update_fields=['stage', 'updated_at'])
-            elif thread.prospect.stage in ('New', 'Contacted', 'Waiting'):
-                thread.prospect.stage = 'Replied'
-                thread.prospect.save(update_fields=['stage', 'updated_at'])
+                target_stage = 'Bounced'
+                reason = f'Auto-bounced delivery issue from inbound message {msg.id}.'
+            elif curr_canon in ('New Prospect', 'First Outreach', 'Waiting'):
+                target_stage = 'Reply Received'
+                reason = f'Verified inbound reply ({clf["classification"]}) received.'
 
-            if pause_sequences:
+            if target_stage:
+                st_res = transition_prospect_stage(
+                    prospect_id=thread.prospect.id,
+                    to_stage=target_stage,
+                    actor=actor,
+                    reason=reason,
+                    source=f'inbound:{norm_provider}',
+                    metadata={'message_id': msg.id, 'thread_id': thread.id},
+                    allow_same_stage=True,
+                )
+                paused_count = st_res['paused_enrollments']
+                thread.prospect.refresh_from_db()
+
+            if pause_sequences and not paused_count:
                 paused_count = pause_matching_sequences(thread.prospect, clf['classification'], actor=actor)
         elif clf['classification'] == 'Unsubscribe':
             # Honor unsubscribe even if sender wasn't linked to a prospect yet

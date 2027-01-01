@@ -57,7 +57,7 @@ VALID_SUPPRESSION_REASONS = {c[0] for c in OutreachSuppression.REASON_CHOICES}
 
 SENT_STATUSES = ('queued', 'accepted', 'delivered', 'opened', 'replied')
 DELIVERY_ISSUE_STATUSES = ('bounced', 'complained', 'failed', 'suppressed', 'not_configured')
-TERMINAL_STAGES = ('Converted', 'Unqualified', 'Unsubscribed', 'Bounced')
+TERMINAL_STAGES = ('Converted', 'Unqualified', 'Unsubscribed', 'Bounced', 'Not Interested', 'Invalid Address', 'Archived')
 
 PRIORITY_RANK = Case(
     When(priority='Urgent', then=Value(4)),
@@ -124,6 +124,12 @@ def _serialize_prospect(p, suppressed_set=None):
         'notes': p.notes,
         'source': p.source,
         'stage': p.stage,
+        'stage_reason': p.stage_reason,
+        'stage_changed_at': p.stage_changed_at.isoformat() if p.stage_changed_at else None,
+        'stage_changed_by': p.stage_changed_by,
+        'attention_reason': p.attention_reason,
+        'delivery_blocked': p.delivery_blocked,
+        'delivery_blocked_reason': p.delivery_blocked_reason,
         'priority': p.priority,
         'tags': p.tags or [],
         'next_action': p.next_action,
@@ -196,16 +202,18 @@ def _compute_tab_id_sets(base_qs):
     attention_ids = set(issue_ids)
     for r in stage_rows:
         pid, st, na = r['id'], r['stage'], r['next_action_at']
-        if st == 'New':
+        if st in ('New', 'New Prospect'):
             new_ids.add(pid)
         if st in ('Qualified', 'Converted'):
             qualified_ids.add(pid)
-        if st == 'Replied':
+        if st in ('Replied', 'Reply Received'):
             replied_ids.add(pid)
+            attention_ids.add(pid)
+        if st == 'Needs Attention' or st in ('Bounced', 'Invalid Address'):
             attention_ids.add(pid)
         if na and na < now and st not in TERMINAL_STAGES:
             attention_ids.add(pid)
-        if pid in sent_ids and pid not in replied_ids and st not in TERMINAL_STAGES:
+        if (pid in sent_ids or st in ('First Outreach', 'Waiting')) and pid not in replied_ids and st not in TERMINAL_STAGES:
             waiting_ids.add(pid)
     return {
         'all': base_ids,
@@ -628,11 +636,12 @@ class OutreachProspectDetailView(APIView):
             return Response({'detail': 'Outreach prospect not found.'}, status=status.HTTP_404_NOT_FOUND)
 
         data = request.data if isinstance(request.data, dict) else {}
+        requested_stage = None
         if 'stage' in data:
             st = sanitize_text(data['stage'], 32)
             if st not in VALID_STAGES:
                 return Response({'detail': f"Invalid stage '{st}'."}, status=status.HTTP_400_BAD_REQUEST)
-            prospect.stage = st
+            requested_stage = st
 
         if 'priority' in data:
             pr = sanitize_text(data['priority'], 16)
@@ -700,6 +709,24 @@ class OutreachProspectDetailView(APIView):
             prospect.save()
         except (DjangoValidationError, IntegrityError) as exc:
             return Response({'detail': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+
+        if requested_stage is not None and requested_stage != prospect.stage:
+            from .outreach_stages import StageError, transition_prospect_stage
+            try:
+                transition_prospect_stage(
+                    prospect_id=prospect.id,
+                    to_stage=requested_stage,
+                    actor=request.user.username,
+                    reason=str(data.get('stage_reason') or data.get('reason') or 'Updated via prospect profile.'),
+                    next_action=prospect.next_action,
+                    source='profile_edit',
+                    expected_stage=data.get('expected_stage'),
+                    is_admin=(resolve_crm_role(request.user) == 'admin'),
+                    override_compliance=bool(data.get('override_compliance', False)),
+                )
+                prospect.refresh_from_db()
+            except StageError as exc:
+                return Response({'detail': str(exc)}, status=exc.http_status)
 
         record_outreach_audit(
             action='prospect_updated',

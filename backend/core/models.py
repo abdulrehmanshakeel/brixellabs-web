@@ -1471,16 +1471,27 @@ class OutreachProspect(models.Model):
     and Inquiry models — never creates parallel copies.
     """
     STAGE_CHOICES = [
+        # Primary Outreach lifecycle stages (non-linear transitions allowed)
+        ('New Prospect', 'New Prospect'),
+        ('First Outreach', 'First Outreach'),
+        ('Waiting', 'Waiting'),
+        ('Reply Received', 'Reply Received'),
+        ('Needs Attention', 'Needs Attention'),
+        ('Qualified', 'Qualified'),
+        # Exception states
+        ('Not Interested', 'Not Interested'),
+        ('Unsubscribed', 'Unsubscribed'),
+        ('Bounced', 'Bounced'),
+        ('Invalid Address', 'Invalid Address'),
+        ('Archived', 'Archived'),
+        # Legacy aliases kept for backward compatibility (canonicalized by outreach_stages.py)
         ('New', 'New'),
         ('Researching', 'Researching'),
         ('Contacted', 'Contacted'),
         ('Engaged', 'Engaged'),
         ('Replied', 'Replied'),
-        ('Qualified', 'Qualified'),
         ('Unqualified', 'Unqualified'),
         ('Converted', 'Converted'),
-        ('Unsubscribed', 'Unsubscribed'),
-        ('Bounced', 'Bounced'),
     ]
 
     PRIORITY_CHOICES = Inquiry.PRIORITY_CHOICES
@@ -1504,7 +1515,13 @@ class OutreachProspect(models.Model):
     )
     company_name = models.CharField(max_length=255, blank=True, default='', db_index=True)
     source = models.CharField(max_length=128, blank=True, default='Manual Entry', db_index=True)
-    stage = models.CharField(max_length=32, choices=STAGE_CHOICES, default='New', db_index=True)
+    stage = models.CharField(max_length=32, choices=STAGE_CHOICES, default='New Prospect', db_index=True)
+    stage_reason = models.CharField(max_length=255, blank=True, default='')
+    stage_changed_at = models.DateTimeField(null=True, blank=True, db_index=True)
+    stage_changed_by = models.CharField(max_length=128, blank=True, default='')
+    attention_reason = models.CharField(max_length=255, blank=True, default='')
+    delivery_blocked = models.BooleanField(default=False, db_index=True)
+    delivery_blocked_reason = models.CharField(max_length=255, blank=True, default='')
     priority = models.CharField(max_length=16, choices=PRIORITY_CHOICES, default='Medium', db_index=True)
     tags = models.JSONField(default=list, blank=True)
     next_action = models.CharField(max_length=255, blank=True, default='')
@@ -2371,6 +2388,44 @@ class OutreachAuditEvent(models.Model):
 
     def __str__(self):
         return f"[{self.action}] {self.actor}: {self.summary[:50]}"
+
+
+class OutreachStageHistory(models.Model):
+    """Append-only stage & exception state history for every OutreachProspect change."""
+    id = models.CharField(max_length=64, primary_key=True, editable=False)
+    prospect = models.ForeignKey(
+        OutreachProspect,
+        on_delete=models.CASCADE,
+        related_name='stage_history',
+    )
+    from_stage = models.CharField(max_length=32, blank=True, default='')
+    to_stage = models.CharField(max_length=32, db_index=True)
+    reason = models.CharField(max_length=255, blank=True, default='')
+    next_action = models.CharField(max_length=255, blank=True, default='')
+    source = models.CharField(max_length=48, default='manual', db_index=True)
+    actor = models.CharField(max_length=128, default='System', db_index=True)
+    metadata = models.JSONField(default=dict, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        ordering = ['-created_at', '-id']
+        verbose_name = 'Outreach Stage History'
+        verbose_name_plural = 'Outreach Stage History Entries'
+        indexes = [
+            Index(fields=['prospect', 'created_at']),
+            Index(fields=['to_stage', 'created_at']),
+        ]
+
+    def save(self, *args, **kwargs):
+        if not self.id:
+            self.id = f"ostg-{uuid.uuid4().hex[:10]}"
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise PermissionError('OutreachStageHistory records are append-only and cannot be deleted.')
+
+    def __str__(self):
+        return f"{self.prospect_id}: {self.from_stage or '-'} -> {self.to_stage} ({self.actor})"
 
 
 

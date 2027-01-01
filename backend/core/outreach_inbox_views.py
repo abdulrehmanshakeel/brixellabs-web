@@ -539,25 +539,30 @@ class OutreachInboxThreadClassifyView(APIView):
         ])
 
         paused_count = 0
-        if new_clf == 'Unsubscribe' and thread.primary_sender_email:
+        if new_clf in ('Unsubscribe', 'Bounce/Delivery Notice') and thread.prospect:
+            from .outreach_stages import transition_prospect_stage
+            st_res = transition_prospect_stage(
+                prospect_id=thread.prospect.id,
+                to_stage='Unsubscribed' if new_clf == 'Unsubscribe' else 'Bounced',
+                actor=request.user.username,
+                reason=f'Human classification review set {new_clf} on thread {thread.id}.',
+                source='inbox:human_review',
+                metadata={'thread_id': thread.id},
+                allow_same_stage=True,
+            )
+            paused_count = st_res['paused_enrollments']
+            thread.prospect.refresh_from_db()
+        elif new_clf == 'Unsubscribe' and thread.primary_sender_email:
             OutreachSuppression.objects.update_or_create(
                 email_normalized=thread.primary_sender_email.strip().lower(),
                 defaults={
                     'reason': 'unsubscribed',
                     'source': 'inbox:human_review',
                     'is_active': True,
-                    'prospect': thread.prospect,
                     'notes': f'Suppressed via human classification review on thread {thread.id}.',
                     'created_by': request.user.username,
                 },
             )
-            if thread.prospect:
-                thread.prospect.stage = 'Unsubscribed'
-                thread.prospect.save(update_fields=['stage', 'updated_at'])
-                paused_count = pause_matching_sequences(thread.prospect, 'Unsubscribe', actor=request.user.username)
-        elif new_clf == 'Bounce/Delivery Notice' and thread.prospect:
-            thread.prospect.stage = 'Bounced'
-            thread.prospect.save(update_fields=['stage', 'updated_at'])
             paused_count = pause_matching_sequences(thread.prospect, 'Bounce/Delivery Notice', actor=request.user.username)
 
         record_outreach_audit(
