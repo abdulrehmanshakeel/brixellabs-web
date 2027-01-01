@@ -155,6 +155,13 @@ from .outreach_outbox_views import (
     OutreachOutboxScheduleView,
     OutreachOutboxSendView,
 )
+from .outreach_sequences_views import (
+    OutreachEnrollmentControlView,
+    OutreachSequenceDetailView,
+    OutreachSequenceDryRunView,
+    OutreachSequenceEnrollView,
+    OutreachSequenceListView,
+)
 from .outreach_stages_views import (
     OutreachProspectFirstOutreachView,
     OutreachProspectQualifyAndLinkLeadView,
@@ -315,6 +322,13 @@ urlpatterns = [
     path('crm/outreach/campaigns/<str:campaign_id>/kill-switch/', OutreachCampaignKillSwitchView.as_view(), name='outreach-campaigns-kill-switch'),
     path('crm/outreach/campaigns/<str:campaign_id>/report/', OutreachCampaignReportView.as_view(), name='outreach-campaigns-report'),
     path('crm/outreach/campaigns/<str:campaign_id>/', OutreachCampaignDetailView.as_view(), name='outreach-campaigns-detail'),
+    path('crm/outreach/sequences/', OutreachSequenceListView.as_view(), name='outreach-sequences-list'),
+    path('crm/outreach/sequences/<str:sequence_id>/dry-run/', OutreachSequenceDryRunView.as_view(), name='outreach-sequences-dry-run'),
+    path('crm/outreach/sequences/<str:sequence_id>/enroll/', OutreachSequenceEnrollView.as_view(), name='outreach-sequences-enroll'),
+    path('crm/outreach/sequences/<str:sequence_id>/', OutreachSequenceDetailView.as_view(), name='outreach-sequences-detail'),
+    path('crm/outreach/enrollments/<str:enrollment_id>/pause/', OutreachEnrollmentControlView.as_view(control_action='pause'), name='outreach-enrollment-pause'),
+    path('crm/outreach/enrollments/<str:enrollment_id>/resume/', OutreachEnrollmentControlView.as_view(control_action='resume'), name='outreach-enrollment-resume'),
+    path('crm/outreach/enrollments/<str:enrollment_id>/stop/', OutreachEnrollmentControlView.as_view(control_action='stop'), name='outreach-enrollment-stop'),
     path('crm/outreach/sections/<slug:section>/', OutreachSectionView.as_view(), name='outreach-section'),
 
     # High-Performance Cache Diagnostics

@@ -36,6 +36,7 @@ from .outreach_stages import canonicalize_stage
 from .outreach_utils import is_email_suppressed, normalize_email, record_outreach_audit
 
 ALLOWED_TEMPLATE_VARS = (
+    # Outreach prospect variables
     'first_name',
     'last_name',
     'full_name',
@@ -44,6 +45,10 @@ ALLOWED_TEMPLATE_VARS = (
     'country',
     'service_fit',
     'email',
+    # Existing CRM Email template compatibility
+    'recipient_name',
+    'service',
+    'sender_name',
 )
 
 INELIGIBLE_STAGES = frozenset({'Not Interested', 'Qualified', 'Archived'})
@@ -431,3 +436,4 @@ def dispatch_single_campaign_message(campaign, prospect, actor='System', test_mo
         test_mode=test_mode,
         sender_adapter=sender_adapter,
     )
+

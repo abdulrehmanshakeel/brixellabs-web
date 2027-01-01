@@ -1418,6 +1418,42 @@ class ApiClient {
   async getOutreachCampaignReport(id) {
     return this.request(`/crm/outreach/campaigns/${encodeURIComponent(id)}/report/`, { method: 'GET' });
   }
+
+  async getOutreachSequences() {
+    return this.request('/crm/outreach/sequences/', { method: 'GET' });
+  }
+
+  async getOutreachSequenceDetail(id) {
+    return this.request(`/crm/outreach/sequences/${encodeURIComponent(id)}/`, { method: 'GET' });
+  }
+
+  async createOutreachSequence(payload) {
+    return this.request('/crm/outreach/sequences/', { method: 'POST', body: payload });
+  }
+
+  async updateOutreachSequence(id, payload) {
+    return this.request(`/crm/outreach/sequences/${encodeURIComponent(id)}/`, { method: 'PATCH', body: payload });
+  }
+
+  async dryRunOutreachSequence(id, prospectId = null) {
+    return this.request(`/crm/outreach/sequences/${encodeURIComponent(id)}/dry-run/`, {
+      method: 'POST',
+      body: prospectId ? { prospect_id: prospectId } : {},
+    });
+  }
+
+  async enrollOutreachSequence(id, prospectId) {
+    return this.request(`/crm/outreach/sequences/${encodeURIComponent(id)}/enroll/`, {
+      method: 'POST',
+      body: { prospect_id: prospectId },
+    });
+  }
+
+  async controlOutreachEnrollment(enrollmentId, action) {
+    return this.request(`/crm/outreach/enrollments/${encodeURIComponent(enrollmentId)}/${action}/`, {
+      method: 'POST',
+    });
+  }
 }
 
 export const apiClient = new ApiClient();

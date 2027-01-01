@@ -1788,6 +1788,18 @@ class OutreachSequence(models.Model):
         blank=True,
         related_name='owned_outreach_sequences',
     )
+    version = models.PositiveIntegerField(default=1)
+    enrollment_rules = models.JSONField(default=dict, blank=True)
+    send_window_start = models.PositiveSmallIntegerField(default=9)
+    send_window_end = models.PositiveSmallIntegerField(default=18)
+    timezone = models.CharField(max_length=64, default='Asia/Karachi')
+    sending_days = models.JSONField(default=list, blank=True)
+    daily_limit = models.PositiveIntegerField(default=25)
+    max_retries = models.PositiveSmallIntegerField(default=3)
+    max_steps_per_run = models.PositiveSmallIntegerField(default=20)
+    stop_on_unsubscribe = models.BooleanField(default=True)
+    stop_on_invalid = models.BooleanField(default=True)
+    created_by = models.CharField(max_length=128, default='System')
     created_at = models.DateTimeField(auto_now_add=True, db_index=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -1814,11 +1826,25 @@ class OutreachSequenceStep(models.Model):
         ('manual_linkedin', 'Manual LinkedIn'),
     ]
 
+    STEP_TYPE_CHOICES = [
+        ('send_email', 'Send Email'),
+        ('wait_delay', 'Wait / Delay'),
+        ('create_task', 'Create Task'),
+        ('notify_owner', 'Notify Owner'),
+        ('condition_branch', 'Condition / Branch'),
+        ('end', 'End'),
+    ]
+
     id = models.CharField(max_length=64, primary_key=True, editable=False)
     sequence = models.ForeignKey(OutreachSequence, on_delete=models.CASCADE, related_name='steps')
     step_order = models.PositiveSmallIntegerField()
+    step_type = models.CharField(max_length=24, choices=STEP_TYPE_CHOICES, default='send_email', db_index=True)
+    label = models.CharField(max_length=160, blank=True, default='')
     channel = models.CharField(max_length=24, choices=CHANNEL_CHOICES, default='email')
     delay_days = models.PositiveIntegerField(default=0)
+    delay_hours = models.PositiveIntegerField(default=0)
+    config = models.JSONField(default=dict, blank=True)
+    next_step_order = models.PositiveSmallIntegerField(null=True, blank=True)
     subject_template = models.CharField(max_length=255, blank=True, default='')
     body_template = models.TextField(blank=True, default='')
     email_template = models.ForeignKey(
@@ -1848,12 +1874,14 @@ class OutreachSequenceStep(models.Model):
         ]
 
     def clean(self):
-        from .email_templates import validate_template_syntax
+        from .outreach_campaigns_service import CampaignError, validate_template_safety
         from django.core.exceptions import ValidationError
         if self.subject_template or self.body_template:
-            errs = validate_template_syntax(self.subject_template, self.body_template)
-            if errs:
-                raise ValidationError({'body_template': errs[0]})
+            try:
+                validate_template_safety(self.subject_template)
+                validate_template_safety(self.body_template)
+            except CampaignError as exc:
+                raise ValidationError({'body_template': str(exc)})
 
     def save(self, *args, **kwargs):
         if not self.id:
@@ -1893,6 +1921,10 @@ class OutreachSequenceEnrollment(models.Model):
     next_send_at = models.DateTimeField(null=True, blank=True, db_index=True)
     last_step_sent_at = models.DateTimeField(null=True, blank=True)
     stopped_reason = models.CharField(max_length=255, blank=True, default='')
+    sequence_version = models.PositiveIntegerField(default=1)
+    retry_count = models.PositiveSmallIntegerField(default=0)
+    execution_count = models.PositiveIntegerField(default=0)
+    last_error = models.TextField(blank=True, default='')
     enrolled_by = models.CharField(max_length=128, default='System')
     enrolled_at = models.DateTimeField(auto_now_add=True, db_index=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -2480,6 +2512,40 @@ class OutreachStageHistory(models.Model):
 
     def __str__(self):
         return f"{self.prospect_id}: {self.from_stage or '-'} -> {self.to_stage} ({self.actor})"
+
+
+class OutreachSequenceExecutionLog(models.Model):
+    """Append-only execution log for sequence runs (with idempotency_key guard)."""
+    id = models.CharField(max_length=64, primary_key=True, editable=False)
+    sequence = models.ForeignKey(OutreachSequence, on_delete=models.CASCADE, related_name='execution_logs')
+    enrollment = models.ForeignKey(OutreachSequenceEnrollment, on_delete=models.CASCADE, related_name='execution_logs')
+    step = models.ForeignKey(OutreachSequenceStep, on_delete=models.SET_NULL, null=True, blank=True, related_name='execution_logs')
+    prospect = models.ForeignKey(OutreachProspect, on_delete=models.SET_NULL, null=True, blank=True, related_name='sequence_execution_logs')
+    step_order = models.PositiveSmallIntegerField(default=0)
+    step_type = models.CharField(max_length=24, blank=True, default='')
+    outcome = models.CharField(max_length=32, db_index=True)
+    detail = models.TextField(blank=True, default='')
+    idempotency_key = models.CharField(max_length=180, null=True, blank=True, unique=True)
+    metadata = models.JSONField(default=dict, blank=True)
+    actor = models.CharField(max_length=128, default='Worker')
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        ordering = ['-created_at', '-id']
+        verbose_name = 'Outreach Sequence Execution Log'
+        verbose_name_plural = 'Outreach Sequence Execution Logs'
+        indexes = [
+            Index(fields=['sequence', 'created_at']),
+            Index(fields=['enrollment', 'step_order']),
+        ]
+
+    def save(self, *args, **kwargs):
+        if not self.id:
+            self.id = f"oslg-{uuid.uuid4().hex[:10]}"
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return f"[{self.outcome}] {self.sequence_id} step {self.step_order} ({self.enrollment_id})"
 
 
 
