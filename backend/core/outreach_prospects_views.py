@@ -42,6 +42,7 @@ from .models import (
 from .outreach_utils import (
     find_duplicate_prospects,
     is_email_suppressed,
+    normalize_company_name,
     normalize_domain,
     normalize_email,
     normalize_tags,
@@ -159,7 +160,7 @@ def _get_or_create_company(company_name, website='', country='', owner=None):
         if existing:
             return existing
     if clean_name:
-        existing = OutreachCompany.objects.filter(name_normalized=clean_name.lower()).first()
+        existing = OutreachCompany.objects.filter(name_normalized=normalize_company_name(clean_name)).first()
         if existing:
             return existing
     return OutreachCompany.objects.create(

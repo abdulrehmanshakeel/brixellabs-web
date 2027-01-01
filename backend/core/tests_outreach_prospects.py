@@ -232,3 +232,27 @@ class OutreachProspectsAPITests(APITestCase):
         self.assertEqual(r2.status_code, status.HTTP_200_OK)
         self.assertTrue(r2.data['duplicate'])
         self.assertEqual(CRMLead.objects.count(), 1)
+
+    def test_same_company_multiple_contacts_and_missing_email(self):
+        from core.models import OutreachCompany
+        self.client.force_authenticate(user=self.sales_u)
+
+        # Missing email rejected (400)
+        miss = self.client.post('/api/crm/outreach/prospects/', {'full_name': 'No Email'}, format='json')
+        self.assertEqual(miss.status_code, status.HTTP_400_BAD_REQUEST)
+
+        # Two distinct contacts at same company with varying whitespace/case share ONE OutreachCompany
+        r1 = self.client.post('/api/crm/outreach/prospects/', {
+            'email': 'contact1@sharedco.test',
+            'full_name': 'Contact One',
+            'company_name': 'Shared   Co  Labs',
+        }, format='json')
+        r2 = self.client.post('/api/crm/outreach/prospects/', {
+            'email': 'contact2@sharedco.test',
+            'full_name': 'Contact Two',
+            'company_name': 'shared co labs',
+        }, format='json')
+        self.assertEqual(r1.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(r2.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(r1.data['prospect']['company_id'], r2.data['prospect']['company_id'])
+        self.assertEqual(OutreachCompany.objects.filter(name_normalized='shared co labs').count(), 1)
