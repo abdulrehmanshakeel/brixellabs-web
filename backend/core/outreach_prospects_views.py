@@ -15,6 +15,7 @@ from django.contrib.auth.models import User
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import IntegrityError, transaction
 from django.db.models import Case, Count, IntegerField, Q, Value, When
+from django.db.models.functions import Lower
 from django.http import HttpResponse
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
@@ -26,9 +27,11 @@ from .crm_permissions import HasOutreachSectionAccess, resolve_crm_role, user_ha
 from .crm_views import _get_client_ip, record_lead_activity
 from .models import (
     AuditLog,
+    CRMClient,
     CRMDeal,
     CRMLead,
     CRMTask,
+    Inquiry,
     OutreachCampaign,
     OutreachCampaignMember,
     OutreachCompany,
@@ -962,13 +965,12 @@ class OutreachProspectCSVImportView(APIView):
         if not custom_map.get('email'):
             return Response({'detail': "Please map an 'email' column before importing."}, status=status.HTTP_400_BAD_REQUEST)
 
-        created = 0
+        # Parse and validate rows first so we can batch-preload all duplicate/suppression/CRM checks
+        # in 5 SQL queries total instead of 6 queries per row (eliminates PERF-001 N+1 timeout risk).
+        parsed_rows = []
+        seen_in_file = set()
         skipped_duplicate = 0
         skipped_invalid = 0
-        flagged_suppressed = 0
-        matched_crm = 0
-        seen_in_file = set()
-        preview = []
         row_count = 0
 
         for row in reader:
@@ -985,7 +987,6 @@ class OutreachProspectCSVImportView(APIView):
                     return ''
                 raw = row.get(col)
                 if raw is None:
-                    # Handle trailing whitespace mismatches in header names
                     for k, v in row.items():
                         if k and str(k).strip() == col:
                             raw = v
@@ -1004,29 +1005,84 @@ class OutreachProspectCSVImportView(APIView):
                 continue
             seen_in_file.add(email_norm)
 
-            first_name = sanitize_text(_val('first_name'), 128)
-            last_name = sanitize_text(_val('last_name'), 128)
-            full_name = sanitize_text(_val('full_name'), 255)
-            company_name = sanitize_text(_val('company_name'), 255)
-            website = sanitize_text(_val('website'), 255)
-            role_title = sanitize_text(_val('role_title'), 160)
-            country = sanitize_text(_val('country'), 128)
-            phone = sanitize_text(_val('phone'), 64)
-            service_fit = sanitize_text(_val('service_fit'), 255)
-            row_source = sanitize_text(_val('source') or source_label, 128)
-            notes = sanitize_text(_val('notes'), 2000)
             raw_tags = _val('tags')
-            tags = normalize_tags([t.strip() for t in raw_tags.split(',') if t.strip()]) if raw_tags else []
+            parsed_rows.append({
+                'email_norm': email_norm,
+                'first_name': sanitize_text(_val('first_name'), 128),
+                'last_name': sanitize_text(_val('last_name'), 128),
+                'full_name': sanitize_text(_val('full_name'), 255),
+                'company_name': sanitize_text(_val('company_name'), 255),
+                'website': sanitize_text(_val('website'), 255),
+                'role_title': sanitize_text(_val('role_title'), 160),
+                'country': sanitize_text(_val('country'), 128),
+                'phone': sanitize_text(_val('phone'), 64),
+                'service_fit': sanitize_text(_val('service_fit'), 255),
+                'row_source': sanitize_text(_val('source') or source_label, 128),
+                'notes': sanitize_text(_val('notes'), 2000),
+                'tags': normalize_tags([t.strip() for t in raw_tags.split(',') if t.strip()]) if raw_tags else [],
+            })
 
-            dup = find_duplicate_prospects(email=email_norm, domain=website, company_name=company_name)
-            if dup['exact_prospect'] is not None:
+        all_emails = [item['email_norm'] for item in parsed_rows]
+        existing_prospect_emails = set()
+        suppressed_emails = set()
+        inquiry_by_email = {}
+        lead_emails = set()
+        client_by_email = {}
+
+        if all_emails:
+            existing_prospect_emails = set(
+                OutreachProspect.objects.filter(email_normalized__in=all_emails)
+                .values_list('email_normalized', flat=True)
+            )
+            suppressed_emails = set(
+                OutreachSuppression.objects.filter(email_normalized__in=all_emails, is_active=True)
+                .values_list('email_normalized', flat=True)
+            )
+            for inq in (
+                Inquiry.objects.annotate(_email_l=Lower('email'))
+                .filter(_email_l__in=all_emails, is_deleted=False)
+                .order_by('created_at')
+            ):
+                inquiry_by_email[inq._email_l] = inq
+            lead_emails = set(
+                CRMLead.objects.annotate(_email_l=Lower('email'))
+                .filter(_email_l__in=all_emails)
+                .values_list('_email_l', flat=True)
+            )
+            for cli in (
+                CRMClient.objects.annotate(_email_l=Lower('email'))
+                .filter(_email_l__in=all_emails)
+                .order_by('created_at')
+            ):
+                client_by_email[cli._email_l] = cli
+
+        created = 0
+        flagged_suppressed = 0
+        matched_crm = 0
+        preview = []
+        company_cache = {}
+
+        for item in parsed_rows:
+            email_norm = item['email_norm']
+            if email_norm in existing_prospect_emails:
                 skipped_duplicate += 1
                 continue
 
-            if dup['suppressed']:
+            is_sup = email_norm in suppressed_emails
+            matched_inq = inquiry_by_email.get(email_norm)
+            matched_cli = client_by_email.get(email_norm)
+            has_crm_overlap = bool(matched_inq or matched_cli or email_norm in lead_emails)
+
+            if is_sup:
                 flagged_suppressed += 1
-            if dup['existing_inquiries'] or dup['existing_leads'] or dup['existing_clients']:
+            if has_crm_overlap:
                 matched_crm += 1
+
+            first_name = item['first_name']
+            last_name = item['last_name']
+            full_name = item['full_name']
+            company_name = item['company_name']
+            country = item['country']
 
             if len(preview) < 15:
                 preview.append({
@@ -1034,33 +1090,40 @@ class OutreachProspectCSVImportView(APIView):
                     'full_name': full_name or f"{first_name} {last_name}".strip() or email_norm.split('@')[0],
                     'company_name': company_name,
                     'country': country,
-                    'suppressed': dup['suppressed'],
-                    'crm_overlap': bool(dup['existing_inquiries'] or dup['existing_leads'] or dup['existing_clients']),
+                    'suppressed': is_sup,
+                    'crm_overlap': has_crm_overlap,
                 })
 
             if dry_run:
                 created += 1
                 continue
 
-            company_obj = _get_or_create_company(company_name, website=website, country=country, owner=request.user)
+            website = item['website']
+            comp_key = (normalize_company_name(company_name), normalize_domain(website))
+            if comp_key in company_cache:
+                company_obj = company_cache[comp_key]
+            else:
+                company_obj = _get_or_create_company(company_name, website=website, country=country, owner=request.user)
+                company_cache[comp_key] = company_obj
+
             OutreachProspect.objects.create(
                 email=email_norm,
                 first_name=first_name,
                 last_name=last_name,
                 full_name=full_name,
-                role_title=role_title,
-                phone=phone,
+                role_title=item['role_title'],
+                phone=item['phone'],
                 country=country,
                 company=company_obj,
                 company_name=company_obj.name if company_obj else company_name,
-                service_fit=service_fit,
-                notes=notes,
-                tags=tags,
-                source=row_source,
-                stage='Unsubscribed' if dup['suppressed'] else 'New Prospect',
+                service_fit=item['service_fit'],
+                notes=item['notes'],
+                tags=item['tags'],
+                source=item['row_source'],
+                stage='Unsubscribed' if is_sup else 'New Prospect',
                 owner=request.user,
-                matched_inquiry=dup['existing_inquiries'][0] if dup['existing_inquiries'] else None,
-                linked_client=dup['existing_clients'][0] if dup['existing_clients'] else None,
+                matched_inquiry=matched_inq,
+                linked_client=matched_cli,
                 created_by=request.user.username,
             )
             created += 1

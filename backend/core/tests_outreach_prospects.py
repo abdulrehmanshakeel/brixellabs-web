@@ -256,3 +256,26 @@ class OutreachProspectsAPITests(APITestCase):
         self.assertEqual(r2.status_code, status.HTTP_201_CREATED)
         self.assertEqual(r1.data['prospect']['company_id'], r2.data['prospect']['company_id'])
         self.assertEqual(OutreachCompany.objects.filter(name_normalized='shared co labs').count(), 1)
+
+    def test_csv_import_dry_run_batch_preloaded_no_n_plus_1(self):
+        """Regression test for PERF-001: 200-row CSV dry-run uses constant SQL count (not 1,202 queries)."""
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+
+        Inquiry.objects.create(id='inq-upper-1', name='Upper', email='Row10@Bulk.Test', service='AI')
+        csv_lines = ['email,first_name,company_name'] + [
+            f'row{i}@bulk.test,User{i},BulkCo{i}' for i in range(200)
+        ]
+        csv_file = SimpleUploadedFile('bulk200.csv', '\n'.join(csv_lines).encode('utf-8'), content_type='text/csv')
+        self.client.force_authenticate(user=self.sales_u)
+
+        with CaptureQueriesContext(connection) as ctx:
+            r = self.client.post(
+                '/api/crm/outreach/prospects/import-csv/',
+                {'file': csv_file, 'dry_run': 'true'},
+                format='multipart',
+            )
+        self.assertEqual(r.status_code, status.HTTP_200_OK)
+        self.assertEqual(r.data['created'], 200)
+        self.assertEqual(r.data['matched_crm'], 1)
+        self.assertLessEqual(len(ctx), 10, f'Expected <= 10 SQL queries for 200-row CSV dry-run, got {len(ctx)}')

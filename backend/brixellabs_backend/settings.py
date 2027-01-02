@@ -136,7 +136,7 @@ def get_database_config():
         is_cloud_db = 'supabase.com' in DATABASE_URL or 'neon.tech' in DATABASE_URL or IS_VERCEL
         config = dj_database_url.config(
             default=DATABASE_URL,
-            conn_max_age=0 if IS_VERCEL else 600,
+            conn_max_age=60 if IS_VERCEL else 600,
             conn_health_checks=True,
             ssl_require=is_cloud_db
         )
