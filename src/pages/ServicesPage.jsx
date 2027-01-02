@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { 
   UIUXIcon, 
   WebDevIcon, 
@@ -18,8 +18,19 @@ import { faArrowRight } from '@fortawesome/free-solid-svg-icons';
 import { motion } from 'framer-motion';
 import { TiltCard } from '../components/common/TiltCard';
 import { FAQSection } from '../components/common/FAQSection';
+import { fetchPublicServicesState } from '../utils/publicServices';
 
 export const ServicesPage = ({ navigate, openConsultation }) => {
+  const [liveState, setLiveState] = useState({ hiddenIds: new Set(), customServices: [] });
+
+  useEffect(() => {
+    let active = true;
+    fetchPublicServicesState().then((state) => {
+      if (active) setLiveState(state);
+    });
+    return () => { active = false; };
+  }, []);
+
   useEffect(() => {
     const scrollToHash = () => {
       if (window.location.hash) {
@@ -148,6 +159,30 @@ export const ServicesPage = ({ navigate, openConsultation }) => {
     }
   ];
 
+  const mapCustomToCard = (svc) => ({
+    id: svc.id,
+    title: svc.title,
+    desc: svc.description,
+    icon: svc.bucket === 'ai' ? AgenticAIIcon : (svc.bucket === 'data' ? DataAnalyticsIcon : CustomSoftwareIcon),
+    bullets: svc.bullets || [],
+    gradient: svc.bucket === 'ai'
+      ? 'from-teal-500/30 via-indigo-500/20 to-transparent'
+      : 'from-cyan-500/30 via-blue-500/20 to-transparent',
+    isCustom: true
+  });
+
+  const visibleCat1 = [
+    ...cat1.filter((s) => !liveState.hiddenIds.has(s.id)),
+    ...liveState.customServices.filter((s) => s.bucket === 'dev').map(mapCustomToCard),
+  ];
+
+  const visibleCat2 = [
+    ...cat2.filter((s) => !liveState.hiddenIds.has(s.id)),
+    ...liveState.customServices.filter((s) => s.bucket === 'ai').map(mapCustomToCard),
+  ];
+
+  const customDataServices = liveState.customServices.filter((s) => s.bucket === 'data').map(mapCustomToCard);
+
   return (
     <div className="relative pt-32 sm:pt-40 pb-20 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto z-10">
       
@@ -181,7 +216,7 @@ export const ServicesPage = ({ navigate, openConsultation }) => {
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {cat1.map((service, index) => {
+          {visibleCat1.map((service, index) => {
             const IconComp = service.icon;
             return (
               <motion.div
@@ -289,7 +324,7 @@ export const ServicesPage = ({ navigate, openConsultation }) => {
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-          {cat2.map((service, index) => {
+          {visibleCat2.map((service, index) => {
             const IconComp = service.icon;
             return (
               <motion.div
@@ -519,6 +554,39 @@ export const ServicesPage = ({ navigate, openConsultation }) => {
             </div>
           </motion.div>
         </div>
+
+        {customDataServices.length > 0 && (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mt-8">
+            {customDataServices.map((service) => {
+              const IconComp = service.icon;
+              return (
+                <div
+                  key={service.id}
+                  id={service.id}
+                  className="gradient-card rounded-3xl p-7 flex flex-col justify-between border border-cyan-500/30 h-full relative overflow-hidden min-h-[260px] shadow-[0_10px_25px_rgba(0,0,0,0.5)] scroll-mt-24"
+                >
+                  <div>
+                    <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-[#082842] to-[#041525] border border-cyan-500/35 flex items-center justify-center text-white mb-5">
+                      <IconComp className="w-8 h-8 text-white" />
+                    </div>
+                    <h3 className="text-xl font-bold text-white mb-2.5">{service.title}</h3>
+                    <p className="text-xs sm:text-sm text-slate-300 leading-relaxed mb-4">{service.desc}</p>
+                  </div>
+                  {service.bullets.length > 0 && (
+                    <div className="space-y-2 pt-4 border-t border-cyan-500/20">
+                      {service.bullets.map((bullet, i) => (
+                        <div key={i} className="flex items-center gap-2.5 text-xs text-slate-200">
+                          <div className="w-1.5 h-1.5 rounded-full bg-gradient-to-r from-cyan-400 to-teal-300 flex-shrink-0"></div>
+                          <span>{bullet}</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
       </div>
 
       {/* Services FAQ Section */}

@@ -18,6 +18,7 @@ import {
 } from '@fortawesome/free-solid-svg-icons';
 import { faShopify } from '@fortawesome/free-brands-svg-icons';
 import { motion, useInView } from 'framer-motion';
+import { fetchPublicServicesState } from '../../utils/publicServices';
 
 export const servicesData = [
   {
@@ -133,14 +134,38 @@ export const servicesData = [
 export const ServicesGrid = ({ navigate }) => {
   const [selectedFilter, setSelectedFilter] = useState('All');
   const [revealedCount, setRevealedCount] = useState(0);
+  const [liveState, setLiveState] = useState({ hiddenIds: new Set(), customServices: [] });
   const sectionRef = useRef(null);
   const isInView = useInView(sectionRef, { once: true, amount: 0.15 });
 
+  useEffect(() => {
+    let active = true;
+    fetchPublicServicesState().then((state) => {
+      if (active) setLiveState(state);
+    });
+    return () => { active = false; };
+  }, []);
+
   const filterCategories = ['All', 'AI & Intelligence', 'Design & Dev', 'Data'];
 
+  const mergedServices = [
+    ...servicesData.filter((s) => !liveState.hiddenIds.has(s.id)),
+    ...liveState.customServices.map((svc) => ({
+      id: svc.id,
+      path: `/services#${encodeURIComponent(svc.id)}`,
+      title: svc.title,
+      description: svc.description,
+      icon: svc.bucket === 'ai' ? faNetworkWired : (svc.bucket === 'data' ? faChartSimple : faCubes),
+      category: svc.bucket === 'ai' ? 'AI & Automation' : (svc.bucket === 'data' ? 'Data' : 'Design & Dev'),
+      gradient: svc.bucket === 'ai'
+        ? 'from-teal-500/25 via-indigo-500/15 to-transparent'
+        : 'from-cyan-500/20 via-blue-500/10 to-transparent',
+    })),
+  ];
+
   const filteredServices = selectedFilter === 'All'
-    ? servicesData
-    : servicesData.filter(s => {
+    ? mergedServices
+    : mergedServices.filter(s => {
         if (selectedFilter === 'AI & Intelligence') {
           return s.category === 'AI & Automation' || s.category === 'AI & Intelligence';
         }
