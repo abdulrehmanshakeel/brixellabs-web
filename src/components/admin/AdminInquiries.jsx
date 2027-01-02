@@ -792,7 +792,7 @@ export default function AdminInquiries({ crmProfile, onNavigateTab, onSummaryCha
                         {inq.is_converted ? (
                           <span className="inline-flex items-center gap-1 mt-1 px-1.5 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/30 text-emerald-200 text-[10px] font-medium">
                             <CheckCircle2 className="w-3 h-3" aria-hidden="true" />
-                            <span>Lead: {inq.converted_lead_id}</span>
+                            <span>Converted to Lead</span>
                           </span>
                         ) : null}
                       </td>
@@ -1024,7 +1024,7 @@ export default function AdminInquiries({ crmProfile, onNavigateTab, onSummaryCha
                               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-500/20 border border-emerald-400/40 text-emerald-200 hover:bg-emerald-500/30 text-xs font-semibold cursor-pointer"
                             >
                               <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
-                              <span>View CRM Lead ({inq.converted_lead_id})</span>
+                              <span>View CRM Lead</span>
                               <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
                             </button>
                           )}
