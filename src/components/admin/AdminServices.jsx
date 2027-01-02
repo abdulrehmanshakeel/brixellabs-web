@@ -88,10 +88,10 @@ export default function AdminServices({ services = [], onRefresh, showToast }) {
     };
 
     if (editingService) {
-      adminStorage.updateService(editingService.id, payload);
+      adminStorage.saveService({ ...editingService, ...payload, id: editingService.id });
       showToast?.('Service updated', 'success');
     } else {
-      adminStorage.addService(payload);
+      adminStorage.saveService(payload);
       showToast?.('Service added', 'success');
     }
 
@@ -109,7 +109,7 @@ export default function AdminServices({ services = [], onRefresh, showToast }) {
 
   const handleToggleActive = (service) => {
     const nextState = !service.active;
-    adminStorage.updateService(service.id, { active: nextState });
+    adminStorage.toggleServiceStatus(service.id);
     showToast?.(`Service ${nextState ? 'shown' : 'hidden'}`, 'info');
     onRefresh?.();
   };

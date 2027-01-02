@@ -48,7 +48,7 @@
     width: 100%;
   }
 
-  input, textarea, select {
+  input:not([type="checkbox"]):not([type="radio"]), textarea, select {
     -webkit-appearance: none;
     appearance: none;
   }
