@@ -837,18 +837,6 @@ export default function AdminInquiries({ crmProfile, onNavigateTab, onSummaryCha
                             </a>
                           ) : null}
 
-                          {canWrite && !inq.is_deleted ? (
-                            <button
-                              type="button"
-                              onClick={() => handleToggleRead(inq)}
-                              className="p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-white/10 cursor-pointer"
-                              title={inq.is_read ? 'Mark unread' : 'Mark read'}
-                              aria-label={inq.is_read ? 'Mark inquiry unread' : 'Mark inquiry read'}
-                            >
-                              {inq.is_read ? <Mail className="w-3.5 h-3.5" /> : <MailOpen className="w-3.5 h-3.5 text-[#2DD8C9]" />}
-                            </button>
-                          ) : null}
-
                           <button
                             type="button"
                             onClick={() => openInquiryDetail(inq.id)}
