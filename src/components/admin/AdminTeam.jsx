@@ -86,10 +86,10 @@ export default function AdminTeam({ team = [], onRefresh, showToast }) {
     };
 
     if (editingMember) {
-      adminStorage.updateMember(editingMember.id, payload);
+      adminStorage.saveTeamMember({ ...editingMember, ...payload, id: editingMember.id });
       showToast?.('Team member updated', 'success');
     } else {
-      adminStorage.addMember(payload);
+      adminStorage.saveTeamMember(payload);
       showToast?.('Team member added', 'success');
     }
 
@@ -99,7 +99,7 @@ export default function AdminTeam({ team = [], onRefresh, showToast }) {
 
   const handleDelete = (id, name) => {
     if (window.confirm(`Delete "${name}"?`)) {
-      adminStorage.deleteMember(id);
+      adminStorage.deleteTeamMember(id);
       showToast?.(`"${name}" removed`, 'info');
       onRefresh?.();
     }

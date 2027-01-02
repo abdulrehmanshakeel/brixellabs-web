@@ -89,10 +89,10 @@ export default function AdminPortfolio({ portfolio = [], onRefresh, showToast, c
     };
 
     if (editingItem) {
-      adminStorage.updatePortfolio(editingItem.id, payload);
+      adminStorage.savePortfolio({ ...editingItem, ...payload, id: editingItem.id });
       showToast?.('Project updated', 'success');
     } else {
-      adminStorage.addPortfolio(payload);
+      adminStorage.savePortfolio(payload);
       showToast?.('Project added', 'success');
     }
 
@@ -110,7 +110,7 @@ export default function AdminPortfolio({ portfolio = [], onRefresh, showToast, c
 
   const handleToggleFeatured = (item) => {
     const nextState = !item.featured;
-    adminStorage.updatePortfolio(item.id, { featured: nextState });
+    adminStorage.savePortfolio({ ...item, featured: nextState });
     showToast?.(`Project ${nextState ? 'featured' : 'unfeatured'}`, 'info');
     onRefresh?.();
   };
